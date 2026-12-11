@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Long tone focus trainer</title>
+<meta name="claude:search" content="A practice tool for trumpet long tones that trains attention rather than sound quality. It counts you in with four clicks, the last one subdivided, runs an optional metronome for a set number of beats, then asks what percentage of the note you were present for, from 0 to 100. Each note can carry a different listening lens, such as the resonance of the room. A deep violet stage shows the note as a coral line travelling from beginning to end, with a log of each rep's score.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE calm and focused: a practice-room companion, not a game
+   IDEA one sustained note drawn as a line travelling left to right: beginning, middle, end
+   PICTURE the deep stage with the glowing tone line, beat ticks and a huge beat count
+   COLOUR deep violet-ink stage, white page, coral sound line, lilac support
+   TYPE Outfit for titles and numbers, Inter for text; LAYOUT stage on top, settings + log beneath */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0b1c);--ink:light-dark(#16132a,#ece9fb);--mut:light-dark(#5d5878,#a49fc0);--card:light-dark(#f5f3fc,#18142d);--line:light-dark(#e2def2,#2c2650);--acc:light-dark(#4b3fd1,#b7adff);--coral:#ff7a59;--lilac:#b7adff;--sink:#f3f1ff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;font-weight:600;line-height:1.1;margin:0}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+button{font:inherit;min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding-bottom:18px;max-width:1100px;margin:0 auto}
+.top h1{font-size:clamp(30px,4.4vw,44px);text-wrap:balance}
+.motto{margin:8px 0 0;color:var(--mut);max-width:62ch}
+</style>
+<header class="band top">
+  <h1>Long tone focus trainer</h1>
+  <p class="motto">Your goal isn't to make the sound good. Your goal is to stay with the sound through the beginning, middle and end of it.</p>
+</header>
+
+<style>
+.stage{background:radial-gradient(120% 90% at 50% 0%,#2c2468 0,#1d1747 48%,#130f33 100%);color:var(--sink)}
+.wrap{max-width:900px;margin:0 auto;display:grid;gap:16px;justify-items:center;text-align:center}
+.ph{font:600 clamp(26px,4vw,40px)/1.1 Outfit,sans-serif;margin:0;text-wrap:balance}
+.sub{color:#c9c3f2;margin:0;min-height:1.55em}
+.lens{margin:0;display:inline-flex;flex-wrap:wrap;justify-content:center;gap:4px 10px;align-items:baseline;padding:8px 18px;border-radius:999px;background:#ffffff12;border:1px solid #4a4288;color:#c9c3f2;font-size:15px}
+.lens b{color:#fff;font-weight:600;font-size:17px}
+.stage[data-phase=tone] .ph{font-size:clamp(32px,5.6vw,60px);min-height:2.2em;display:grid;place-items:center;max-width:22ch}
+.stage[data-phase=tone] .sub,.stage[data-phase=tone] .count,.stage[data-phase=tone] .hint{display:none}
+.stage[data-phase=tone] #big{font-size:clamp(40px,6vw,64px);color:#c9c3f2}
+.stage[data-phase=tone] .read{min-height:0}
+.ph.swap{animation:pin .8s ease}
+@keyframes pin{from{opacity:0;transform:translateY(8px)}}
+.lens[hidden],.stage[data-phase=review] .lens{display:none}
+.read{display:flex;align-items:baseline;gap:12px;justify-content:center;min-height:clamp(80px,14vw,140px)}
+#big{font:600 clamp(76px,14vw,140px)/1 Outfit,sans-serif;font-variant-numeric:tabular-nums}
+#bigSub{color:#c9c3f2;font-size:17px;white-space:nowrap}
+.count{display:flex;gap:16px;align-items:center;min-height:22px}
+.cd{width:18px;height:18px;border-radius:50%;background:#3d3578;display:block;transition:background .08s}
+.c4{display:flex;gap:6px;align-items:center}
+.c4 .cd:not(:first-child){width:11px;height:11px}
+.cd.on{background:var(--lilac);box-shadow:0 0 18px var(--lilac)}
+.trk{width:100%}
+.track{position:relative;width:100%;height:56px}
+.rail,.fill{position:absolute;left:0;top:50%;border-radius:3px}
+.rail{right:0;height:4px;margin-top:-2px;background:#3d3578}
+.fill{height:6px;margin-top:-3px;width:0;background:linear-gradient(90deg,#ff7a5966,var(--coral));box-shadow:0 0 18px #ff7a59aa}
+.tick{position:absolute;top:50%;width:2px;height:16px;margin:-8px 0 0 -1px;background:#5d5496;border-radius:1px}
+.tick.bar{height:24px;margin-top:-12px;background:#7d74b8}
+.dot{position:absolute;top:50%;left:0;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--coral);box-shadow:0 0 0 6px #ff7a5933,0 0 30px var(--coral);opacity:.35}
+.stage[data-phase=tone] .dot{opacity:1;animation:glow 1.6s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:0 0 0 10px #ff7a5922,0 0 44px var(--coral)}}
+.tl{display:flex;justify-content:space-between;width:100%;color:#8f88c6;font-size:14px}
+.tl span.on{color:#fff;font-weight:600}
+.acts{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.stage button{border-color:#4a4288;background:#ffffff10;color:var(--sink)}
+.stage button.primary{background:var(--coral);border-color:var(--coral);color:#1a0f0a;font-weight:600;min-width:160px;min-height:52px;font-size:18px}
+.hint{margin:0;color:#9d96d0;font-size:14px}
+.stage[data-phase=review] .read,.stage[data-phase=review] .count,.stage[data-phase=review] .trk{display:none}
+.stage:not([data-phase=review]) .review{display:none}
+.review{width:min(560px,100%);display:grid;gap:14px;justify-items:center}
+.pct{display:flex;align-items:baseline;justify-content:center}
+.pct input{width:3.2ch;background:transparent;border:0;color:#fff;text-align:right;font:600 clamp(76px,14vw,120px)/1 Outfit,sans-serif;font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield;padding:0}
+.pct input::-webkit-inner-spin-button,.pct input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.pct span{font:600 40px Outfit,sans-serif;color:#c9c3f2}
+#pct{width:100%;height:44px;accent-color:var(--coral);margin:0}
+.marks{display:flex;justify-content:space-between;width:100%;color:#8f88c6;font-size:13px;margin-top:-10px}
+.nudge{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.nudge button{min-width:60px;font-variant-numeric:tabular-nums}
+</style>
+<section class="stage band" id="stage" data-phase="idle" aria-live="polite">
+  <div class="wrap">
+    <p class="lens" id="lens"><span>Listen to</span><b id="lensTxt"></b></p>
+    <p class="ph" id="phTitle">Ready when you are</p>
+    <p class="sub" id="sub"></p>
+    <div class="read"><span id="big">16</span><span id="bigSub">clicks</span></div>
+    <div class="count" id="count" aria-hidden="true"><i class="cd"></i><i class="cd"></i><i class="cd"></i><span class="c4" id="c4"></span></div>
+    <div class="trk">
+      <div class="track"><div class="rail"></div><div class="fill" id="fill"></div><div id="ticks"></div><div class="dot" id="dot"></div></div>
+      <div class="tl" id="tl"><span>Beginning</span><span>Middle</span><span>End</span></div>
+    </div>
+    <div class="review" id="review">
+      <div class="pct"><input id="pctNum" type="number" min="0" max="100" step="1" inputmode="numeric" aria-label="Percentage present"><span>%</span></div>
+      <input id="pct" type="range" min="0" max="100" step="1" aria-label="Percentage present slider">
+      <div class="marks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+      <div class="nudge"><button data-d="-10">−10</button><button data-d="-5">−5</button><button data-d="-1">−1</button><button data-d="1">+1</button><button data-d="5">+5</button><button data-d="10">+10</button></div>
+      <button class="primary" id="save">Save</button>
+    </div>
+    <div class="acts"><button class="primary" id="go">Start</button><button id="now" hidden>Go now</button></div>
+    <p class="hint" id="hint">Space starts and stops. In the review, use the arrow keys or type a number, then press Enter.</p>
+  </div>
+</section>
+
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;max-width:1100px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,3vw,28px);display:grid;gap:18px;align-content:start}
+.card h2{font-size:24px}.card h3{font-size:17px;margin-top:6px}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.field{display:grid;gap:6px;align-content:start}
+.field>label,legend{font-weight:600;font-size:15px;padding:0}
+.field small,.note{color:var(--mut);font-size:14px}
+.step{display:flex;gap:6px}
+.step input{width:100%;min-height:44px;font:600 20px Outfit,sans-serif;text-align:center;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+.step button{min-width:44px;padding:0;font-size:20px}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:6px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg label{position:relative}
+.seg input{position:absolute;opacity:0}
+.seg span{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);cursor:pointer}
+.seg input:checked+span{background:var(--acc);border-color:var(--acc);color:var(--bg);font-weight:600}
+.seg input:focus-visible+span{outline:3px solid var(--acc);outline-offset:2px}
+.tog{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.tog input{width:22px;height:22px;accent-color:var(--acc)}
+#vol{width:100%;height:44px;accent-color:var(--acc);margin:0}
+.full{grid-column:1/-1}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.fields{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main class="band grid">
+  <section class="card" aria-labelledby="setH">
+    <h2 id="setH">Settings</h2>
+    <div class="fields">
+      <div class="field"><label for="beats">Length</label><div class="step"><button data-for="beats" data-d="-1" aria-label="Fewer clicks">−</button><input id="beats" type="number" min="1" max="200" inputmode="numeric"><button data-for="beats" data-d="1" aria-label="More clicks">+</button></div><small>clicks per long tone</small></div>
+      <div class="field"><label for="bpm">Tempo</label><div class="step"><button data-for="bpm" data-d="-1" aria-label="Slower">−</button><input id="bpm" type="number" min="20" max="240" inputmode="numeric"><button data-for="bpm" data-d="1" aria-label="Faster">+</button></div><small>bpm</small></div>
+      <p class="note full" id="dur"></p>
+      <label class="tog full"><input type="checkbox" id="metro"> Metronome clicks during the long tone</label>
+      <label class="tog full"><input type="checkbox" id="endcue"> Click to mark the end of the note</label>
+      <label class="tog full"><input type="checkbox" id="lensOn"> Show a listening lens for each note</label>
+      <fieldset class="full"><legend>Last count-in click split into</legend>
+        <div class="seg"><label><input type="radio" name="sub" value="2"><span>Eighths</span></label><label><input type="radio" name="sub" value="3"><span>Triplets</span></label><label><input type="radio" name="sub" value="4"><span>Sixteenths</span></label></div>
+      </fieldset>
+      <fieldset class="full"><legend>After the review</legend>
+        <div class="seg"><label><input type="radio" name="mode" value="auto"><span>Auto: rest, then count in</span></label><label><input type="radio" name="mode" value="manual"><span>Manual: I trigger it</span></label></div>
+      </fieldset>
+      <div class="field"><label for="rest">Rest before next</label><div class="step"><button data-for="rest" data-d="-1" aria-label="Shorter rest">−</button><input id="rest" type="number" min="0" max="120" inputmode="numeric"><button data-for="rest" data-d="1" aria-label="Longer rest">+</button></div><small>seconds (auto mode)</small></div>
+      <div class="field"><label for="vol">Click volume</label><input id="vol" type="range" min="0" max="1" step="0.05"></div>
+    </div>
+  </section>
+
+  <style>
+  .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .stats div{display:grid}
+  .stats b{font:600 34px/1.1 Outfit,sans-serif;font-variant-numeric:tabular-nums}
+  .stats span{color:var(--mut);font-size:14px}
+  .bars{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:300px;overflow-y:auto}
+  .bars li{display:grid;grid-template-columns:2.2em minmax(0,1fr) 3.4em;gap:10px;align-items:center;font-variant-numeric:tabular-nums;font-size:14px}
+  .bars .n{color:var(--mut);text-align:right}
+  .bars .v{text-align:right;font-weight:600}
+  .bar{height:12px;border-radius:6px;background:var(--line);overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--coral);border-radius:6px}
+  .bars .empty,.hist .empty{display:block;color:var(--mut)}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .hist{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:14px}
+  .hist li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:6px 0;font-variant-numeric:tabular-nums}
+  </style>
+  <section class="card" aria-labelledby="logH">
+    <h2 id="logH">Today</h2>
+    <div class="stats"><div><b id="sN">0</b><span>long tones</span></div><div><b id="sAvg">–</b><span>average present</span></div><div><b id="sLast">–</b><span>last</span></div></div>
+    <ol class="bars" id="bars"></ol>
+    <div class="row"><button id="undo">Undo last</button><button id="copy">Copy today's scores</button></div>
+    <h3>Earlier days</h3>
+    <ul class="hist" id="hist"></ul>
+    <p class="note">Scores are kept in this browser only.</p>
+  </section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const clamp=(v,a,b,d)=>isNaN(v)?d:Math.min(b,Math.max(a,v));
+const avgOf=L=>L.length?Math.round(L.reduce((a,r)=>a+r.p,0)/L.length):0;
+const dkey=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const DEF={beats:16,bpm:60,metro:true,endcue:true,lenses:false,sub:4,auto:true,rest:5,vol:0.7};
+let S=Object.assign({},DEF,store.get('ltft.settings',{}));
+let day=store.get('ltft.today',null),hist=store.get('ltft.hist',[]);
+if(!day||day.date!==dkey()){
+  if(day&&day.list&&day.list.length){hist.push({date:day.date,n:day.list.length,avg:avgOf(day.list)});hist=hist.slice(-60);store.set('ltft.hist',hist)}
+  day={date:dkey(),list:[]};store.set('ltft.today',day);
+}
+const stage=$('stage'),go=$('go'),now=$('now');
+let ctx=null,master=null,nodes=[],phase='idle',plan=null,restUntil=0,wl=null;
+const SYL={2:['4','&'],3:['4','trip','let'],4:['4','e','&','a']};
+const P={
+  count:['Breathe in with the clicks.','Settle. Let the breath come in easily.','Get ready to arrive with the sound.','Nothing to prove. Just be there.','Let the clicks bring your attention in.'],
+  begin:['Be there for the very first moment','Catch the sound as it\u2019s born','Arrive with the note, not after it','Notice the very first vibration','Meet the sound at the door','The note begins. So do you.','Hear the sound appear out of nothing','Let the first moment land'],
+  mid:['Keep travelling with it','Listen into the centre of the sound','Drifted? Just come back to the sound','Ride it, moment by moment','Hear it fresh, as if for the first time','Let your attention go straight through the sound','No need to fix it. Just stay with it','The sound is still changing. Can you hear it?','Go with it, like a boat on the current','This moment of the note has never happened before','Lean into the listening, not the playing','Stay curious about where it goes next','Let the sound carry you','Rest your attention inside the sound','Every moment is a new piece of the note','Listen as if you\u2019ll never hear this note again','Let the sound be bigger than your thoughts','Nothing to do but hear it'],
+  end:['Stay right through the release','Be there for the very last moment','Listen all the way to the silence','Let the sound finish before you do','Follow it right into the silence','Don\u2019t leave early. The ending is the note too','Hear the sound let go','Stay until the silence arrives'],
+  rest:['Let that one go. The next note is a new note.','Breathe. Nothing to fix.','Rest. Let the ears settle.','Let the last note go completely.']
+};
+const LENS=['the very first release','texture of the sound','resonance of the room','core of the sound','edges of the sound','pitch of the sound','changes in the sound','density of the sound','colour of the sound','speed of the sound','feeling of the sound','journey of the note','weight of the note'];
+const pickLens=prev=>{let l;do l=LENS[Math.floor(Math.random()*LENS.length)];while(l===prev);return l};
+let lens=pickLens('');
+const paintLens=()=>{$('lens').hidden=!S.lenses;$('lensTxt').textContent=lens};
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{const b=a.slice();for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b};
+let picks={count:P.count[0],begin:P.begin[0],mids:[P.mid[0]],end:P.end[0],rest:P.rest[0]};
+function swapTitle(t){const el=$('phTitle');if(el.textContent===t)return;el.textContent=t;el.classList.remove('swap');void el.offsetWidth;el.classList.add('swap')}
+
+/* ---------- audio ---------- */
+function ensureAudio(){
+  if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.connect(ctx.destination)}
+  master.gain.value=S.vol;
+  if(ctx.state==='suspended')ctx.resume();
+}
+function blip(t,freq,gain,dur,type){
+  const o=ctx.createOscillator(),g=ctx.createGain();
+  o.type=type||'triangle';o.frequency.value=freq;
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(gain,t+0.002);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+0.03);nodes.push([o,g]);
+}
+function stopNodes(){for(const[o,g]of nodes){try{g.disconnect()}catch(e){}try{o.stop()}catch(e){}}nodes=[]}
+function startRep(){
+  ensureAudio();stopNodes();
+  const b=60/S.bpm,t0=ctx.currentTime+0.2,T=t0+4*b,E=T+S.beats*b;
+  for(let i=0;i<3;i++)blip(t0+i*b,1760,0.9,0.05);
+  for(let k=0;k<S.sub;k++)blip(t0+3*b+k*b/S.sub,k?1320:1760,k?0.6:0.9,0.045);
+  if(S.metro)for(let i=0;i<S.beats;i++)blip(T+i*b,i===0?1100:880,i===0?0.5:0.3,0.04);
+  if(S.endcue)blip(E,880,0.3,0.04);
+  const mids=shuffle(P.mid);
+  const k=Math.max(1,Math.min(5,Math.round(S.beats/8)));
+  picks={count:pick(P.count),begin:pick(P.begin),mids:mids.slice(0,k),end:pick(P.end),rest:pick(P.rest)};
+  plan={t0,T,E,b};setPhase('count');wake();
+}
+
+/* ---------- phases ---------- */
+const TXT={idle:['Ready when you are','Four clicks in, the fourth one split. Come in on the next beat.'],count:['Count-in','Breathe in with the clicks.'],tone:['',''],review:['What percentage of that note were you there for?','Every number from 0 to 100 is available.'],rest:['Breathe','The next count-in starts on its own.']};
+let lastP=day.list.length?day.list[day.list.length-1].p:50;
+function setPhase(p){
+  phase=p;stage.dataset.phase=p;
+  swapTitle(p==='tone'?picks.begin:TXT[p][0]);$('sub').textContent=p==='count'?picks.count:p==='rest'?picks.rest:TXT[p][1];
+  go.hidden=p==='review';now.hidden=p!=='rest';
+  go.textContent=p==='idle'?'Start':'Stop';
+  if(p==='idle'){paintIdle();release()}
+  if(p==='count'){$('big').textContent='·';$('bigSub').textContent='';$('fill').style.width='0';$('dot').style.left='0'}
+  if(p==='review'){setPct(lastP);setTimeout(()=>$('pct').focus({preventScroll:true}),30)}
+  if(p!=='count')lightCount(-1,-1);
+  if(p!=='tone')lightTL(-1);
+}
+function paintIdle(){$('big').textContent=S.beats;$('bigSub').textContent='clicks at '+S.bpm+' bpm';$('fill').style.width='0';$('dot').style.left='0'}
+function lightCount(i,k){
+  const d=$('count').querySelectorAll(':scope>.cd'),c=$('c4').children;
+  d.forEach((el,j)=>el.classList.toggle('on',j===i));
+  [...c].forEach((el,j)=>el.classList.toggle('on',i===3&&j<=k));
+}
+function lightTL(n){[...$('tl').children].forEach((el,j)=>el.classList.toggle('on',j===n))}
+function tick(){
+  if(phase==='count'&&ctx){
+    const t=ctx.currentTime,i=Math.floor((t-plan.t0)/plan.b);
+    if(t>=plan.T){setPhase('tone');return}
+    if(i<0)return;
+    if(i<3){$('big').textContent=i+1;$('bigSub').textContent='';lightCount(i,-1)}
+    else{const k=Math.min(S.sub-1,Math.floor((t-plan.t0-3*plan.b)/(plan.b/S.sub)));$('big').textContent=SYL[S.sub][k];lightCount(3,k)}
+  }else if(phase==='tone'&&ctx){
+    const t=ctx.currentTime,p=Math.min(1,(t-plan.T)/(plan.E-plan.T));
+    $('fill').style.width=(p*100)+'%';$('dot').style.left=(p*100)+'%';
+    $('big').textContent=Math.min(S.beats,Math.floor((t-plan.T)/plan.b)+1);$('bigSub').textContent='of '+S.beats;
+    const n=p<0.2?0:p<0.8?1:2;lightTL(n);
+    const M=picks.mids;swapTitle(p<0.2?picks.begin:p<0.8?M[Math.min(M.length-1,Math.floor((p-0.2)/0.6*M.length))]:picks.end);
+    if(t>=plan.E)setPhase('review');
+  }else if(phase==='rest'){
+    const r=(restUntil-performance.now())/1000;
+    $('big').textContent=Math.max(0,Math.ceil(r));$('bigSub').textContent='seconds';
+    if(r<=0)startRep();
+  }
+}
+(function loop(){tick();requestAnimationFrame(loop)})();
+async function wake(){try{if(!wl&&navigator.wakeLock){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){}}
+function release(){try{if(wl)wl.release()}catch(e){}wl=null}
+function stopAll(){stopNodes();setPhase('idle')}
+
+/* ---------- review ---------- */
+function setPct(v){v=clamp(Math.round(v),0,100,50);$('pct').value=v;$('pctNum').value=v}
+$('pct').addEventListener('input',e=>{$('pctNum').value=e.target.value});
+$('pctNum').addEventListener('input',e=>{const v=parseInt(e.target.value,10);if(!isNaN(v))$('pct').value=clamp(v,0,100,50)});
+$('pctNum').addEventListener('change',e=>setPct(parseInt(e.target.value,10)));
+document.querySelectorAll('.nudge button').forEach(b=>b.addEventListener('click',()=>setPct((+$('pct').value)+(+b.dataset.d))));
+function save(){
+  const v=clamp(parseInt($('pctNum').value,10),0,100,NaN);if(isNaN(v)){$('pctNum').focus();return}
+  setPct(v);lastP=v;lens=pickLens(lens);paintLens();
+  day.list.push({p:v,b:S.beats,bpm:S.bpm,t:Date.now()});store.set('ltft.today',day);renderLog();
+  if(S.auto){if(S.rest<=0)startRep();else{restUntil=performance.now()+S.rest*1000;setPhase('rest')}}
+  else setPhase('idle');
+}
+$('save').addEventListener('click',save);
+go.addEventListener('click',()=>{phase==='idle'?startRep():stopAll()});
+now.addEventListener('click',()=>{if(phase==='rest')startRep()});
+document.addEventListener('keydown',e=>{
+  if(phase==='review'&&e.key==='Enter'){e.preventDefault();save();return}
+  const tag=(e.target.tagName||'').toLowerCase();
+  if(e.code==='Space'&&!['input','button','select','textarea','label'].includes(tag)){
+    e.preventDefault();
+    if(phase==='idle')startRep();else if(phase!=='review')stopAll();
+  }
+});
+
+/* ---------- settings ---------- */
+const F={beats:$('beats'),bpm:$('bpm'),rest:$('rest'),vol:$('vol'),metro:$('metro'),endcue:$('endcue'),lens:$('lensOn')};
+const fmt=s=>s<60?Math.round(s)+' s':Math.floor(s/60)+' min '+Math.round(s%60)+' s';
+function paintSettings(){
+  F.beats.value=S.beats;F.bpm.value=S.bpm;F.rest.value=S.rest;F.vol.value=S.vol;F.metro.checked=S.metro;F.endcue.checked=S.endcue;F.lens.checked=S.lenses;paintLens();
+  const r=document.querySelector('input[name=sub][value="'+S.sub+'"]');if(r)r.checked=true;
+  document.querySelector('input[name=mode][value="'+(S.auto?'auto':'manual')+'"]').checked=true;
+  $('dur').textContent='Each long tone: '+S.beats+' clicks at '+S.bpm+' bpm = '+fmt(S.beats*60/S.bpm)+', after a one-bar count-in.';
+  renderTicks();if(phase==='idle')paintIdle();
+}
+function readSettings(){
+  S.beats=clamp(parseInt(F.beats.value,10),1,200,S.beats);S.bpm=clamp(parseInt(F.bpm.value,10),20,240,S.bpm);
+  S.rest=clamp(parseInt(F.rest.value,10),0,120,S.rest);S.vol=clamp(parseFloat(F.vol.value),0,1,S.vol);
+  S.metro=F.metro.checked;S.endcue=F.endcue.checked;S.lenses=F.lens.checked;
+  S.sub=+(document.querySelector('input[name=sub]:checked')||{value:2}).value;
+  S.auto=(document.querySelector('input[name=mode]:checked')||{value:'auto'}).value==='auto';
+  if(master)master.gain.value=S.vol;
+  store.set('ltft.settings',S);paintSettings();
+}
+document.querySelectorAll('.card input').forEach(el=>el.addEventListener('change',readSettings));
+F.vol.addEventListener('input',()=>{S.vol=+F.vol.value;if(master)master.gain.value=S.vol});
+document.querySelectorAll('[data-for]').forEach(b=>b.addEventListener('click',()=>{const f=$(b.dataset.for);f.value=(parseInt(f.value,10)||0)+(+b.dataset.d);readSettings()}));
+function renderTicks(){
+  const n=S.beats,every=n>96?4:1;let h='';
+  for(let i=0;i<=n;i+=every)h+='<i class="tick'+(i%4===0?' bar':'')+'" style="left:'+(i/n*100)+'%"></i>';
+  $('ticks').innerHTML=h;
+  let c='';for(let k=0;k<S.sub;k++)c+='<i class="cd"></i>';$('c4').innerHTML=c;
+}
+
+/* ---------- log ---------- */
+function renderLog(){
+  const L=day.list;
+  $('sN').textContent=L.length;$('sAvg').textContent=L.length?avgOf(L)+'%':'–';$('sLast').textContent=L.length?L[L.length-1].p+'%':'–';
+  $('bars').innerHTML=L.length?L.map((r,i)=>'<li><span class="n">'+(i+1)+'</span><span class="bar"><i style="width:'+(+r.p)+'%"></i></span><span class="v">'+(+r.p)+'%</span></li>').join(''):'<li class="empty">No long tones yet today.</li>';
+  const bl=$('bars');bl.scrollTop=bl.scrollHeight;
+  const H=hist.slice(-10).reverse();
+  $('hist').innerHTML=H.length?H.map(h=>'<li><span>'+String(h.date).replace(/[<>&"']/g,'')+'</span><span>'+(+h.n)+' tones · '+(+h.avg)+'% avg</span></li>').join(''):'<li class="empty">Nothing from earlier days yet.</li>';
+}
+$('undo').addEventListener('click',()=>{if(!day.list.length)return;day.list.pop();store.set('ltft.today',day);renderLog()});
+$('copy').addEventListener('click',async()=>{
+  const L=day.list,txt=day.date+': '+L.length+' long tones, average '+avgOf(L)+'% present ('+L.map(r=>r.p).join(', ')+')';
+  try{await navigator.clipboard.writeText(txt);$('copy').textContent='Copied'}catch(e){$('copy').textContent='Copy not allowed here'}
+  setTimeout(()=>{$('copy').textContent="Copy today's scores"},1600);
+});
+
+paintSettings();renderLog();setPhase('idle');
+}
+</script>
+</body>
+</html>
