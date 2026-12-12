@@ -68,6 +68,10 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 .dot{position:absolute;top:50%;left:0;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--coral);box-shadow:0 0 0 6px #ff7a5933,0 0 30px var(--coral);opacity:.35}
 .stage[data-phase=tone] .dot{opacity:1;animation:glow 1.6s ease-in-out infinite}
 @keyframes glow{50%{box-shadow:0 0 0 10px #ff7a5922,0 0 44px var(--coral)}}
+.swell{position:absolute;inset:0;width:100%;height:100%;display:none}
+.swell.on{clip-path:inset(0 calc(100% - var(--p,0%)) 0 0)}
+.stage[data-swell] .swell{display:block}
+.stage[data-swell] .fill{display:none}
 .tl{display:flex;justify-content:space-between;width:100%;color:#8f88c6;font-size:14px}
 .tl span.on{color:#fff;font-weight:600}
 .acts{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
@@ -94,7 +98,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
     <div class="read"><span id="big">16</span><span id="bigSub">clicks</span></div>
     <div class="count" id="count" aria-hidden="true"><i class="cd"></i><i class="cd"></i><i class="cd"></i><span class="c4" id="c4"></span></div>
     <div class="trk">
-      <div class="track"><div class="rail"></div><div class="fill" id="fill"></div><div id="ticks"></div><div class="dot" id="dot"></div></div>
+      <div class="track"><svg class="swell" viewBox="0 0 100 56" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,27 50,6 100,27 100,29 50,50 0,29" fill="#b7adff1f" stroke="#7d74b8" stroke-width="1" vector-effect="non-scaling-stroke"/></svg><svg class="swell on" id="swellOn" viewBox="0 0 100 56" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="swg"><stop offset="0" stop-color="#ff7a59" stop-opacity=".45"/><stop offset=".5" stop-color="#ff7a59"/><stop offset="1" stop-color="#ff7a59" stop-opacity=".45"/></linearGradient></defs><polygon points="0,27 50,6 100,27 100,29 50,50 0,29" fill="url(#swg)" style="filter:drop-shadow(0 0 10px #ff7a59aa)"/></svg><div class="rail"></div><div class="fill" id="fill"></div><div id="ticks"></div><div class="dot" id="dot"></div></div>
       <div class="tl" id="tl"><span>Beginning</span><span>Middle</span><span>End</span></div>
     </div>
     <div class="review" id="review">
@@ -143,6 +147,7 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:6px}
       <p class="note full" id="dur"></p>
       <label class="tog full"><input type="checkbox" id="metro"> Metronome clicks during the long tone</label>
       <label class="tog full"><input type="checkbox" id="endcue"> Click to mark the end of the note</label>
+      <label class="tog full"><input type="checkbox" id="swellOn2"> Crescendo shape: the line swells to the middle of the note and tapers away</label>
       <label class="tog full"><input type="checkbox" id="lensOn"> Show a listening lens for each note</label>
       <fieldset class="full"><legend>Last count-in click split into</legend>
         <div class="seg"><label><input type="radio" name="sub" value="2"><span>Eighths</span></label><label><input type="radio" name="sub" value="3"><span>Triplets</span></label><label><input type="radio" name="sub" value="4"><span>Sixteenths</span></label></div>
@@ -189,7 +194,7 @@ const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v)
 const clamp=(v,a,b,d)=>isNaN(v)?d:Math.min(b,Math.max(a,v));
 const avgOf=L=>L.length?Math.round(L.reduce((a,r)=>a+r.p,0)/L.length):0;
 const dkey=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-const DEF={beats:16,bpm:60,metro:true,endcue:true,lenses:false,sub:4,auto:true,rest:5,vol:0.7};
+const DEF={beats:16,bpm:60,metro:true,endcue:true,lenses:false,swell:false,sub:4,auto:true,rest:5,vol:0.7};
 let S=Object.assign({},DEF,store.get('ltft.settings',{}));
 let day=store.get('ltft.today',null),hist=store.get('ltft.hist',[]);
 if(!day||day.date!==dkey()){
@@ -246,16 +251,17 @@ const TXT={idle:['Ready when you are','Four clicks in, the fourth one split. Com
 let lastP=day.list.length?day.list[day.list.length-1].p:50;
 function setPhase(p){
   phase=p;stage.dataset.phase=p;
-  swapTitle(p==='tone'?picks.begin:TXT[p][0]);$('sub').textContent=p==='count'?picks.count:p==='rest'?picks.rest:TXT[p][1];
+  swapTitle(p==='tone'||p==='count'?picks.begin:TXT[p][0]);$('sub').textContent=p==='count'?picks.count:p==='rest'?picks.rest:TXT[p][1];
   go.hidden=p==='review';now.hidden=p!=='rest';
   go.textContent=p==='idle'?'Start':'Stop';
   if(p==='idle'){paintIdle();release()}
-  if(p==='count'){$('big').textContent='·';$('bigSub').textContent='';$('fill').style.width='0';$('dot').style.left='0'}
+  if(p==='count'){$('big').textContent='·';$('bigSub').textContent='';paintProg(0)}
   if(p==='review'){setPct(lastP);setTimeout(()=>$('pct').focus({preventScroll:true}),30)}
   if(p!=='count')lightCount(-1,-1);
   if(p!=='tone')lightTL(-1);
 }
-function paintIdle(){$('big').textContent=S.beats;$('bigSub').textContent='clicks at '+S.bpm+' bpm';$('fill').style.width='0';$('dot').style.left='0'}
+function paintProg(p){$('fill').style.width=(p*100)+'%';$('dot').style.left=(p*100)+'%';$('swellOn').style.setProperty('--p',(p*100)+'%');$('dot').style.transform=S.swell?'scale('+(0.7+1.1*(1-Math.abs(2*p-1)))+')':''}
+function paintIdle(){$('big').textContent=S.beats;$('bigSub').textContent='clicks at '+S.bpm+' bpm';paintProg(0)}
 function lightCount(i,k){
   const d=$('count').querySelectorAll(':scope>.cd'),c=$('c4').children;
   d.forEach((el,j)=>el.classList.toggle('on',j===i));
@@ -271,7 +277,7 @@ function tick(){
     else{const k=Math.min(S.sub-1,Math.floor((t-plan.t0-3*plan.b)/(plan.b/S.sub)));$('big').textContent=SYL[S.sub][k];lightCount(3,k)}
   }else if(phase==='tone'&&ctx){
     const t=ctx.currentTime,p=Math.min(1,(t-plan.T)/(plan.E-plan.T));
-    $('fill').style.width=(p*100)+'%';$('dot').style.left=(p*100)+'%';
+    paintProg(p);
     $('big').textContent=Math.min(S.beats,Math.floor((t-plan.T)/plan.b)+1);$('bigSub').textContent='of '+S.beats;
     const n=p<0.2?0:p<0.8?1:2;lightTL(n);
     const M=picks.mids;swapTitle(p<0.2?picks.begin:p<0.8?M[Math.min(M.length-1,Math.floor((p-0.2)/0.6*M.length))]:picks.end);
@@ -313,10 +319,10 @@ document.addEventListener('keydown',e=>{
 });
 
 /* ---------- settings ---------- */
-const F={beats:$('beats'),bpm:$('bpm'),rest:$('rest'),vol:$('vol'),metro:$('metro'),endcue:$('endcue'),lens:$('lensOn')};
+const F={beats:$('beats'),bpm:$('bpm'),rest:$('rest'),vol:$('vol'),metro:$('metro'),endcue:$('endcue'),lens:$('lensOn'),swell:$('swellOn2')};
 const fmt=s=>s<60?Math.round(s)+' s':Math.floor(s/60)+' min '+Math.round(s%60)+' s';
 function paintSettings(){
-  F.beats.value=S.beats;F.bpm.value=S.bpm;F.rest.value=S.rest;F.vol.value=S.vol;F.metro.checked=S.metro;F.endcue.checked=S.endcue;F.lens.checked=S.lenses;paintLens();
+  F.beats.value=S.beats;F.bpm.value=S.bpm;F.rest.value=S.rest;F.vol.value=S.vol;F.metro.checked=S.metro;F.endcue.checked=S.endcue;F.lens.checked=S.lenses;F.swell.checked=S.swell;stage.toggleAttribute('data-swell',S.swell);paintLens();
   const r=document.querySelector('input[name=sub][value="'+S.sub+'"]');if(r)r.checked=true;
   document.querySelector('input[name=mode][value="'+(S.auto?'auto':'manual')+'"]').checked=true;
   $('dur').textContent='Each long tone: '+S.beats+' clicks at '+S.bpm+' bpm = '+fmt(S.beats*60/S.bpm)+', after a one-bar count-in.';
@@ -325,7 +331,7 @@ function paintSettings(){
 function readSettings(){
   S.beats=clamp(parseInt(F.beats.value,10),1,200,S.beats);S.bpm=clamp(parseInt(F.bpm.value,10),20,240,S.bpm);
   S.rest=clamp(parseInt(F.rest.value,10),0,120,S.rest);S.vol=clamp(parseFloat(F.vol.value),0,1,S.vol);
-  S.metro=F.metro.checked;S.endcue=F.endcue.checked;S.lenses=F.lens.checked;
+  S.metro=F.metro.checked;S.endcue=F.endcue.checked;S.lenses=F.lens.checked;S.swell=F.swell.checked;
   S.sub=+(document.querySelector('input[name=sub]:checked')||{value:2}).value;
   S.auto=(document.querySelector('input[name=mode]:checked')||{value:'auto'}).value==='auto';
   if(master)master.gain.value=S.vol;
