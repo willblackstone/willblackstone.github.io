@@ -147,6 +147,8 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:6px}
       <p class="note full" id="dur"></p>
       <label class="tog full"><input type="checkbox" id="metro"> Metronome clicks during the long tone</label>
       <label class="tog full"><input type="checkbox" id="endcue"> Click to mark the end of the note</label>
+      <label class="tog full"><input type="checkbox" id="skip1"> Silent first click, so you hear your own attack on beat 1</label>
+      <label class="tog full"><input type="checkbox" id="promptsOn"> Show prompts during the count-in and the note</label>
       <label class="tog full"><input type="checkbox" id="swellOn2"> Crescendo shape: the line swells to the middle of the note and tapers away</label>
       <label class="tog full"><input type="checkbox" id="lensOn"> Show a listening lens for each note</label>
       <fieldset class="full"><legend>Last count-in click split into</legend>
@@ -194,7 +196,7 @@ const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v)
 const clamp=(v,a,b,d)=>isNaN(v)?d:Math.min(b,Math.max(a,v));
 const avgOf=L=>L.length?Math.round(L.reduce((a,r)=>a+r.p,0)/L.length):0;
 const dkey=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-const DEF={beats:16,bpm:60,metro:true,endcue:true,lenses:false,swell:false,sub:4,auto:true,rest:5,vol:0.7};
+const DEF={beats:16,bpm:60,metro:true,endcue:true,lenses:false,swell:false,prompts:true,skip1:true,sub:4,auto:true,rest:5,vol:0.7};
 let S=Object.assign({},DEF,store.get('ltft.settings',{}));
 let day=store.get('ltft.today',null),hist=store.get('ltft.hist',[]);
 if(!day||day.date!==dkey()){
@@ -238,7 +240,7 @@ function startRep(){
   const b=60/S.bpm,t0=ctx.currentTime+0.2,T=t0+4*b,E=T+S.beats*b;
   for(let i=0;i<3;i++)blip(t0+i*b,1760,0.9,0.05);
   for(let k=0;k<S.sub;k++)blip(t0+3*b+k*b/S.sub,k?1320:1760,k?0.6:0.9,0.045);
-  if(S.metro)for(let i=0;i<S.beats;i++)blip(T+i*b,i===0?1100:880,i===0?0.5:0.3,0.04);
+  if(S.metro)for(let i=S.skip1?1:0;i<S.beats;i++)blip(T+i*b,i===0?1100:880,i===0?0.5:0.3,0.04);
   if(S.endcue)blip(E,880,0.3,0.04);
   const mids=shuffle(P.mid);
   const k=Math.max(1,Math.min(5,Math.round(S.beats/8)));
@@ -251,7 +253,7 @@ const TXT={idle:['Ready when you are','Four clicks in, the fourth one split. Com
 let lastP=day.list.length?day.list[day.list.length-1].p:50;
 function setPhase(p){
   phase=p;stage.dataset.phase=p;
-  swapTitle(p==='tone'||p==='count'?picks.begin:TXT[p][0]);$('sub').textContent=p==='count'?picks.count:p==='rest'?picks.rest:TXT[p][1];
+  const pr=S.prompts;swapTitle((p==='tone'||p==='count')&&pr?picks.begin:TXT[p][0]);$('sub').textContent=pr&&p==='count'?picks.count:pr&&p==='rest'?picks.rest:TXT[p][1];
   go.hidden=p==='review';now.hidden=p!=='rest';
   go.textContent=p==='idle'?'Start':'Stop';
   if(p==='idle'){paintIdle();release()}
@@ -280,7 +282,7 @@ function tick(){
     paintProg(p);
     $('big').textContent=Math.min(S.beats,Math.floor((t-plan.T)/plan.b)+1);$('bigSub').textContent='of '+S.beats;
     const n=p<0.2?0:p<0.8?1:2;lightTL(n);
-    const M=picks.mids;swapTitle(p<0.2?picks.begin:p<0.8?M[Math.min(M.length-1,Math.floor((p-0.2)/0.6*M.length))]:picks.end);
+    const M=picks.mids;if(S.prompts)swapTitle(p<0.2?picks.begin:p<0.8?M[Math.min(M.length-1,Math.floor((p-0.2)/0.6*M.length))]:picks.end);
     if(t>=plan.E)setPhase('review');
   }else if(phase==='rest'){
     const r=(restUntil-performance.now())/1000;
@@ -319,10 +321,10 @@ document.addEventListener('keydown',e=>{
 });
 
 /* ---------- settings ---------- */
-const F={beats:$('beats'),bpm:$('bpm'),rest:$('rest'),vol:$('vol'),metro:$('metro'),endcue:$('endcue'),lens:$('lensOn'),swell:$('swellOn2')};
+const F={beats:$('beats'),bpm:$('bpm'),rest:$('rest'),vol:$('vol'),metro:$('metro'),endcue:$('endcue'),lens:$('lensOn'),swell:$('swellOn2'),prompts:$('promptsOn'),skip1:$('skip1')};
 const fmt=s=>s<60?Math.round(s)+' s':Math.floor(s/60)+' min '+Math.round(s%60)+' s';
 function paintSettings(){
-  F.beats.value=S.beats;F.bpm.value=S.bpm;F.rest.value=S.rest;F.vol.value=S.vol;F.metro.checked=S.metro;F.endcue.checked=S.endcue;F.lens.checked=S.lenses;F.swell.checked=S.swell;stage.toggleAttribute('data-swell',S.swell);paintLens();
+  F.beats.value=S.beats;F.bpm.value=S.bpm;F.rest.value=S.rest;F.vol.value=S.vol;F.metro.checked=S.metro;F.endcue.checked=S.endcue;F.lens.checked=S.lenses;F.swell.checked=S.swell;F.prompts.checked=S.prompts;F.skip1.checked=S.skip1;stage.toggleAttribute('data-swell',S.swell);paintLens();
   const r=document.querySelector('input[name=sub][value="'+S.sub+'"]');if(r)r.checked=true;
   document.querySelector('input[name=mode][value="'+(S.auto?'auto':'manual')+'"]').checked=true;
   $('dur').textContent='Each long tone: '+S.beats+' clicks at '+S.bpm+' bpm = '+fmt(S.beats*60/S.bpm)+', after a one-bar count-in.';
@@ -331,7 +333,7 @@ function paintSettings(){
 function readSettings(){
   S.beats=clamp(parseInt(F.beats.value,10),1,200,S.beats);S.bpm=clamp(parseInt(F.bpm.value,10),20,240,S.bpm);
   S.rest=clamp(parseInt(F.rest.value,10),0,120,S.rest);S.vol=clamp(parseFloat(F.vol.value),0,1,S.vol);
-  S.metro=F.metro.checked;S.endcue=F.endcue.checked;S.lenses=F.lens.checked;S.swell=F.swell.checked;
+  S.metro=F.metro.checked;S.endcue=F.endcue.checked;S.lenses=F.lens.checked;S.swell=F.swell.checked;S.prompts=F.prompts.checked;S.skip1=F.skip1.checked;
   S.sub=+(document.querySelector('input[name=sub]:checked')||{value:2}).value;
   S.auto=(document.querySelector('input[name=mode]:checked')||{value:'auto'}).value==='auto';
   if(master)master.gain.value=S.vol;
