@@ -246,6 +246,7 @@ input[type=range]{width:150px; accent-color:var(--accent)}
       <div class="row"><label class="lab" for="sRefLen">Reference length<span class="hint">Short pip for pre-hearing; longer tones help less advanced players find the pitch</span></label>
         <select id="sRefLen"><option value="short">Short pip</option><option value="medium">Medium</option><option value="long">Long</option></select></div>
       <div class="row"><label class="lab" for="sRefVol">Reference volume</label><input type="range" id="sRefVol" min="0" max="1" step="0.05"></div>
+      <div class="row"><label class="lab" for="sPlayVol">Playback volume<span class="hint">Volume of your recorded take when replayed</span></label><input type="range" id="sPlayVol" min="0" max="1" step="0.05"></div>
       <div class="row"><label class="lab" for="sClickVol">Click volume</label><input type="range" id="sClickVol" min="0" max="1" step="0.05"></div>
       <div class="row"><label class="lab" for="sRec">Record &amp; replay<span class="hint">Records from one beat before your entry to the end of the note, so you can listen back</span></label><label class="switch"><input type="checkbox" id="sRec"><span></span></label></div>
       <div class="row"><label class="lab" for="sAutoReplay">Auto-replay<span class="hint">Plays each recording back as soon as the note ends</span></label><label class="switch"><input type="checkbox" id="sAutoReplay"><span></span></label></div>
@@ -338,7 +339,7 @@ const DEFAULTS = {
   tempo: 72, pattern: "4ea", bars: 1,
   inst: "bb-tpt", lo: 60, hi: 72, acc: false, contrast: -4,
   dyn: ["mp","mf"], len: ["16","8","q","h","w"], art: ["plain","stacc","accent","tenuto"],
-  ref: true, refLen: "short", refVol: 0.7, clickVol: 0.8, rec: false, autoReplay: false, autoLevel: true
+  ref: true, refLen: "short", refVol: 0.5, playVol: 0.67, clickVol: 0.8, rec: false, autoReplay: false, autoLevel: true
 };
 
 /* ---------------- Settings ---------------- */
@@ -505,7 +506,7 @@ function refDur(midi){
 function playRef(n, t){
   const hz = concertHz(n.midi);
   const dur = refDur(n.midi);
-  const peak = 0.5 * S.refVol;
+  const peak = 0.5 * S.refVol * S.refVol; // squared: finer control at the quiet end
   const o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain();
   o.type = "square"; o.frequency.value = hz;
   f.type = "bandpass"; f.frequency.value = hz; f.Q.value = 1.2;
@@ -558,7 +559,8 @@ function playLast(){
   const p = lastRecBlob.arrayBuffer()
     .then(ab => new Promise((res, rej) => ac.decodeAudioData(ab, res, rej)))
     .then(buf => new Promise(res => {
-      const src = ac.createBufferSource(); src.buffer = buf; src.connect(master);
+      const src = ac.createBufferSource(); src.buffer = buf; const pg = ac.createGain(); pg.gain.value = (S.playVol == null ? 0.67 : S.playVol) * 3; // up to 3x boost over master
+      src.connect(pg); pg.connect(master);
       src.onended = res; replaySrc = src; src.start();
     }))
     .catch(() => {})
@@ -911,6 +913,7 @@ function syncUI(){
   $("sRef").checked = !!S.ref;
   $("sRefLen").value = S.refLen || "short";
   $("sRefVol").value = S.refVol;
+  $("sPlayVol").value = S.playVol == null ? 0.67 : S.playVol;
   $("sClickVol").value = S.clickVol;
   $("sRec").checked = !!S.rec;
   $("sAutoReplay").checked = !!S.autoReplay;
@@ -945,6 +948,7 @@ $("sContrast").addEventListener("input", e => { S.contrast = Number(e.target.val
 $("sRef").addEventListener("change", e => { S.ref = e.target.checked; commit(); });
 $("sRefLen").addEventListener("change", e => { S.refLen = e.target.value; commit(); });
 $("sRefVol").addEventListener("input", e => { S.refVol = Number(e.target.value); commit(); });
+$("sPlayVol").addEventListener("input", e => { S.playVol = Number(e.target.value); commit(); });
 $("sClickVol").addEventListener("input", e => { S.clickVol = Number(e.target.value); commit(); });
 $("sRec").addEventListener("change", e => {
   S.rec = e.target.checked; commit();
