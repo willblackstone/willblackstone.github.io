@@ -89,8 +89,15 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 .marks{display:flex;justify-content:space-between;width:100%;color:#8f88c6;font-size:13px;margin-top:-10px}
 .nudge{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .nudge button{min-width:60px;font-variant-numeric:tabular-nums}
+.stage{position:relative}
+.fs{position:absolute;top:12px;right:max(5vw,12px);min-width:44px;padding:0 14px;font-size:14px}
+.stage:fullscreen,.stage.pfs{display:grid;align-content:center;overflow:auto;padding:clamp(20px,4vw,56px);width:100%;height:100%}
+.stage.pfs{position:fixed;inset:0;z-index:50}
+.stage:fullscreen .wrap,.stage.pfs .wrap{width:100%;max-width:1200px;gap:clamp(16px,3vh,36px)}
+body.pfs-on{overflow:hidden}
 </style>
 <section class="stage band" id="stage" data-phase="idle" aria-live="polite">
+  <button class="fs" id="fs" type="button" aria-pressed="false" aria-label="Enter full screen">⛶ Full screen</button>
   <div class="wrap">
     <p class="lens" id="lens"><span>Listen to</span><b id="lensTxt"></b></p>
     <p class="ph" id="phTitle">Ready when you are</p>
@@ -205,6 +212,19 @@ if(!day||day.date!==dkey()){
   day={date:dkey(),list:[]};store.set('ltft.today',day);
 }
 const stage=$('stage'),go=$('go'),now=$('now');
+{
+const b=$('fs'),el=stage;
+const isFs=()=>document.fullscreenElement===el||document.webkitFullscreenElement===el||el.classList.contains('pfs');
+const sync=()=>{const on=isFs();b.textContent=on?'✕ Exit full screen':'⛶ Full screen';b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'Exit full screen':'Enter full screen');document.body.classList.toggle('pfs-on',el.classList.contains('pfs'))};
+const req=el.requestFullscreen||el.webkitRequestFullscreen,ex=document.exitFullscreen||document.webkitExitFullscreen;
+b.addEventListener('click',()=>{b.blur();
+  if(isFs()){if(el.classList.contains('pfs'))el.classList.remove('pfs');else ex.call(document);sync();return}
+  if(req){Promise.resolve(req.call(el)).catch(()=>{el.classList.add('pfs');sync()})}
+  else{el.classList.add('pfs');sync()}
+});
+document.addEventListener('fullscreenchange',sync);document.addEventListener('webkitfullscreenchange',sync);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&el.classList.contains('pfs')){el.classList.remove('pfs');sync()}});
+}
 let ctx=null,master=null,nodes=[],phase='idle',plan=null,restUntil=0,wl=null;
 const SYL={2:['4','&'],3:['4','trip','let'],4:['4','e','&','a']};
 const P={
