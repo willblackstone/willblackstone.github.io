@@ -247,7 +247,9 @@ input[type=range]{width:150px; accent-color:var(--accent)}
         <select id="sRefLen"><option value="short">Short pip</option><option value="medium">Medium</option><option value="long">Long</option></select></div>
       <div class="row"><label class="lab" for="sRefVol">Reference volume</label><input type="range" id="sRefVol" min="0" max="1" step="0.05"></div>
       <div class="row"><label class="lab" for="sClickVol">Click volume</label><input type="range" id="sClickVol" min="0" max="1" step="0.05"></div>
-      <div class="row"><label class="lab" for="sRec">Record &amp; replay<span class="hint">Records each rep (count-in and your note) so you can listen back to the entry</span></label><label class="switch"><input type="checkbox" id="sRec"><span></span></label></div>
+      <div class="row"><label class="lab" for="sRec">Record &amp; replay<span class="hint">Records from one beat before your entry to the end of the note, so you can listen back</span></label><label class="switch"><input type="checkbox" id="sRec"><span></span></label></div>
+      <div class="row"><label class="lab" for="sAutoReplay">Auto-replay<span class="hint">Plays each recording back as soon as the note ends</span></label><label class="switch"><input type="checkbox" id="sAutoReplay"><span></span></label></div>
+      <div class="row"><label class="lab" for="sAutoLevel">Auto level<span class="hint">Lets the browser turn the mic down for loud playing so recordings don't clip. If they still distort, lower the input level in your computer's sound settings</span></label><label class="switch"><input type="checkbox" id="sAutoLevel"><span></span></label></div>
     </div>
 
     <div class="group">
@@ -336,7 +338,7 @@ const DEFAULTS = {
   tempo: 72, pattern: "4ea", bars: 1,
   inst: "bb-tpt", lo: 60, hi: 72, acc: false, contrast: -4,
   dyn: ["mp","mf"], len: ["16","8","q","h","w"], art: ["plain","stacc","accent","tenuto"],
-  ref: true, refLen: "short", refVol: 0.7, clickVol: 0.8, rec: false
+  ref: true, refLen: "short", refVol: 0.7, clickVol: 0.8, rec: false, autoReplay: false, autoLevel: true
 };
 
 /* ---------------- Settings ---------------- */
@@ -524,7 +526,7 @@ let micStream = null, lastRecUrl = null, recorder = null, replayAudio = null, re
 async function ensureMic(){
   if (micStream) return true;
   try {
-    micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: !!S.autoLevel } });
     return true;
   } catch (e) {
     toast("Couldn't get microphone access, so recording is off for this session.");
@@ -542,6 +544,7 @@ function startRec(){
       if (lastRecUrl) URL.revokeObjectURL(lastRecUrl);
       lastRecUrl = URL.createObjectURL(new Blob(chunks, { type: chunks[0].type || recorder.mimeType }));
       replayBtn.hidden = false;
+      if (S.autoReplay && running) replayBtn.click();
     };
     recorder.start();
   } catch (e) { recorder = null; }
@@ -633,7 +636,11 @@ function runRep(n, sid){
     const entry = t0 + bars * 4 * beat;
     const end = entry + n.beats * beat;
     ev.forEach(e => { e.t = t0 + e.pos * beat; click(e.t, e.kind); });
-    if (S.rec && micStream) startRec();
+    // start recording one beat before the entry (small margin for recorder start-up)
+    if (S.rec && micStream) {
+      const recAt = Math.max(0, (entry - beat - 0.15 - ac.currentTime) * 1000);
+      setTimeout(() => { if (sid === sessionId && micStream) startRec(); }, recAt);
+    }
 
     setupPulse(n.beats);
     let curBar = -1, chips = [], lastBeatShown = -1;
@@ -886,6 +893,8 @@ function syncUI(){
   $("sRefVol").value = S.refVol;
   $("sClickVol").value = S.clickVol;
   $("sRec").checked = !!S.rec;
+  $("sAutoReplay").checked = !!S.autoReplay;
+  $("sAutoLevel").checked = !!S.autoLevel;
   document.querySelectorAll("#dynToggles .tog").forEach(b => b.classList.toggle("on", S.dyn.includes(b.dataset.id)));
   document.querySelectorAll("#lenToggles .tog").forEach(b => b.classList.toggle("on", S.len.includes(b.dataset.id)));
   document.querySelectorAll("#artToggles .tog").forEach(b => b.classList.toggle("on", S.art.includes(b.dataset.id)));
@@ -921,6 +930,12 @@ $("sRec").addEventListener("change", e => {
   S.rec = e.target.checked; commit();
   if (!S.rec) { replayBtn.hidden = true; if (!running) releaseMic(); }
   else if (running) ensureMic();
+});
+$("sAutoReplay").addEventListener("change", e => { S.autoReplay = e.target.checked; commit(); });
+$("sAutoLevel").addEventListener("change", e => {
+  S.autoLevel = e.target.checked; commit();
+  // re-open the mic with the new setting
+  if (micStream) { stopRec(); releaseMic(); if (running && S.rec) ensureMic(); }
 });
 $("resetBtn").addEventListener("click", () => { S = JSON.parse(JSON.stringify(DEFAULTS)); commit(); toast("Settings reset."); });
 
