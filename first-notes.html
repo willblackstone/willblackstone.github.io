@@ -522,7 +522,7 @@ function playRef(n, t){
 }
 
 /* ---------------- Recording ---------------- */
-let micStream = null, lastRecUrl = null, recorder = null, replayAudio = null, replayPromise = null;
+let micStream = null, lastRecBlob = null, recorder = null, replaySrc = null, replayPromise = null, recDone = null;
 async function ensureMic(){
   if (micStream) return true;
   try {
@@ -537,17 +537,34 @@ function startRec(){
   if (!micStream || typeof MediaRecorder === "undefined") return;
   try {
     const chunks = [];
-    recorder = new MediaRecorder(micStream);
-    recorder.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
-    recorder.onstop = () => {
-      if (!chunks.length) return;
-      if (lastRecUrl) URL.revokeObjectURL(lastRecUrl);
-      lastRecUrl = URL.createObjectURL(new Blob(chunks, { type: chunks[0].type || recorder.mimeType }));
-      replayBtn.hidden = false;
-      if (S.autoReplay && running) replayBtn.click();
-    };
-    recorder.start();
-  } catch (e) { recorder = null; }
+    const rec = recorder = new MediaRecorder(micStream);
+    rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    recDone = new Promise(res => {
+      rec.onstop = () => {
+        if (!chunks.length) return res(false);
+        lastRecBlob = new Blob(chunks, { type: chunks[0].type || rec.mimeType });
+        replayBtn.hidden = false;
+        res(true);
+      };
+    });
+    rec.start();
+  } catch (e) { recorder = null; recDone = null; }
+}
+// Play the last take through the app's AudioContext (already unlocked by Start), so autoplay rules don't block it.
+function stopReplay(){ if (replaySrc) { try { replaySrc.stop(); } catch (e) {} replaySrc = null; } }
+function playLast(){
+  if (!lastRecBlob) return Promise.resolve();
+  ensureAudio(); stopReplay();
+  const p = lastRecBlob.arrayBuffer()
+    .then(ab => new Promise((res, rej) => ac.decodeAudioData(ab, res, rej)))
+    .then(buf => new Promise(res => {
+      const src = ac.createBufferSource(); src.buffer = buf; src.connect(master);
+      src.onended = res; replaySrc = src; src.start();
+    }))
+    .catch(() => {})
+    .finally(() => { if (replayPromise === p) replayPromise = null; });
+  replayPromise = p;
+  return p;
 }
 function stopRec(){ try { if (recorder && recorder.state !== "inactive") recorder.stop(); } catch (e) {} }
 function releaseMic(){
@@ -720,6 +737,15 @@ async function session(){
     }
     if (sid !== sessionId) return;
     if (!(await runRep(n, sid))) return;
+    if (S.rec && S.autoReplay && recDone) {
+      const got = recDone; recDone = null;
+      if (await Promise.race([got, wait(3000)])) {
+        if (sid !== sessionId) return;
+        status("Replaying");
+        await playLast();
+        if (sid !== sessionId) return;
+      }
+    }
     if (timeUp) break;
 
     phase = "rest";
@@ -745,6 +771,7 @@ function endSession(completed){
   pending.forEach(f => f()); pending.clear();
   if (rafId) cancelAnimationFrame(rafId);
   if (ac) stopAllAudio();
+  stopReplay();
   stopRec();
   stopTimer();
   releaseWake();
@@ -804,14 +831,7 @@ startBtn.addEventListener("click", () => {
 });
 nextBtn.addEventListener("click", () => { if (tapResolve) tapResolve(); });
 replayBtn.addEventListener("click", () => {
-  if (!lastRecUrl) return;
-  if (replayAudio) { replayAudio.pause(); }
-  replayAudio = new Audio(lastRecUrl);
-  replayPromise = new Promise(res => {
-    const done = () => { replayPromise = null; res(); };
-    replayAudio.onended = done; replayAudio.onerror = done; replayAudio.onpause = done;
-  });
-  replayAudio.play().catch(() => { replayPromise = null; });
+  playLast();
 });
 document.addEventListener("keydown", e => {
   if (drawer.classList.contains("open")) { if (e.key === "Escape") closeDrawer(); return; }
