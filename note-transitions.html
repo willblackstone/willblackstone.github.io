@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f6f3ec">
+<title>Note Transitions</title>
+<style>
+:root{
+  --bg:#f6f3ec; --card:#ffffff; --ink:#1c1b19; --muted:#6d685f; --line:#e3ddd1;
+  --accent:#0f6b63; --accent-soft:#d8ece9; --warn:#b4462b; --play:#e0a100;
+  --radius:16px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{
+  background:var(--bg); color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  -webkit-tap-highlight-color:transparent; display:flex; flex-direction:column;
+}
+button{font:inherit;color:inherit}
+header{display:flex; align-items:center; gap:12px; padding:12px 16px; padding-top:max(12px, env(safe-area-inset-top))}
+header h1{font-size:18px; margin:0; letter-spacing:.02em; font-weight:700}
+header .lvl{font-size:13px; color:var(--muted)}
+header .spacer{flex:1}
+.icon-btn{border:1px solid var(--line); background:var(--card); border-radius:12px; width:44px; height:44px; display:grid; place-items:center; cursor:pointer; flex:none}
+.icon-btn svg{width:22px;height:22px}
+main{flex:1; display:flex; flex-direction:column; align-items:center; padding:0 16px 24px}
+.stage{width:100%; max-width:760px; display:flex; flex-direction:column; gap:14px}
+.card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius)}
+.pickers{display:flex; gap:8px; flex-wrap:wrap; justify-content:center}
+.pickers select{flex:1 1 140px}
+.stave-card{padding:8px 8px 6px; display:flex; flex-direction:column; align-items:center}
+#stave{width:100%}
+#stave svg{width:100%; height:auto; display:block}
+.phrase-label{font-size:13px; color:var(--muted); text-align:center; min-height:18px}
+.status{text-align:center; font-size:15px; color:var(--muted); min-height:20px; font-weight:600; text-transform:uppercase; letter-spacing:.12em}
+.status.change{color:var(--play)}
+.count-row{display:flex; justify-content:center; gap:5px; min-height:64px; align-items:center; width:100%}
+.chip{flex:1 1 0; min-width:0; max-width:60px; height:56px; border-radius:12px; border:2px solid var(--line); display:grid; place-items:center; font-size:24px; font-weight:700; color:var(--muted); background:var(--card)}
+.chip.sub{max-width:46px; font-size:19px; height:46px}
+.chip.on{background:var(--accent); border-color:var(--accent); color:#fff; transform:scale(1.06)}
+.chip.entry{flex:1.9 1 0; max-width:110px; border-style:dashed; border-color:var(--play); color:var(--play); font-size:20px}
+.chip.entry.on{background:var(--play); color:#1c1b19; border-style:solid}
+.timeline{position:relative; height:30px; border-radius:10px; background:#efeae0; overflow:hidden}
+.timeline .seg{position:absolute; top:0; bottom:0; border-right:3px solid var(--play)}
+.timeline .seg:last-of-type{border-right:none}
+.timeline .fill{position:absolute; top:0; bottom:0; left:0; width:0; background:var(--accent); opacity:.8}
+.timeline .num{position:absolute; top:5px; font-size:12px; font-weight:700; color:var(--play); transform:translateX(-50%)}
+.controls{display:flex; gap:10px; justify-content:center; flex-wrap:wrap}
+.btn{border-radius:14px; padding:0 22px; height:58px; font-size:19px; font-weight:700; cursor:pointer; background:var(--card); border:1px solid var(--line)}
+.btn.primary{background:var(--accent); color:#fff; border-color:var(--accent); min-width:180px}
+.btn.stop{background:var(--warn); border-color:var(--warn); color:#fff; min-width:180px}
+.btn.next{background:var(--play); border-color:var(--play); color:#1c1b19}
+.btn.small{height:44px; font-size:16px; padding:0 14px}
+.btn[hidden],[hidden]{display:none!important}
+.meta{display:flex; justify-content:center; gap:18px; font-size:13px; color:var(--muted); flex-wrap:wrap}
+
+/* review */
+.review{padding:12px; display:flex; flex-direction:column; gap:12px}
+.strip{display:flex; align-items:center; gap:8px}
+.strip .lab{flex:1; text-align:center; font-weight:700}
+.dir{display:inline-block; font-size:13px; padding:2px 8px; border-radius:999px; margin-left:4px; vertical-align:2px}
+.dir.up{background:#d8ece9; color:#0f6b63}
+.dir.down{background:#f6dfd8; color:#b4462b}
+.dirs{display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:8px}
+.dirs > div{border:1px solid var(--line); border-radius:12px; padding:10px 12px}
+.dirs h4{margin:0 0 4px; font-size:15px}
+.dirs ul{margin:4px 0 0; padding-left:16px; font-size:14px}
+.summary h3{font-size:12px; text-transform:uppercase; letter-spacing:.12em; color:var(--muted); margin:16px 0 0}
+.strip .sub{display:block; font-weight:400; font-size:13px; color:var(--muted)}
+#trace{width:100%; height:230px; display:block; border-radius:10px; background:#faf8f3; touch-action:pan-y}
+.pb{display:flex; gap:8px; flex-wrap:wrap; justify-content:center; align-items:center}
+.seg-ctl{display:inline-flex; border:1px solid var(--line); border-radius:12px; overflow:hidden}
+.seg-ctl button{border:none; background:var(--card); padding:0 12px; height:44px; cursor:pointer; font-weight:600}
+.seg-ctl button.on{background:var(--accent); color:#fff}
+.tog{border:1.5px solid var(--line); background:var(--card); border-radius:999px; padding:8px 14px; font-size:15px; cursor:pointer}
+.tog.on{background:var(--accent); border-color:var(--accent); color:#fff}
+.q{font-size:17px; font-weight:700; text-align:center; margin:4px 0 0}
+.pct{display:flex; align-items:center; gap:12px}
+.pct input[type=range]{flex:1; height:44px; accent-color:var(--accent)}
+.pct output{font-size:28px; font-weight:800; min-width:72px; text-align:right; font-variant-numeric:tabular-nums}
+.tags{display:flex; flex-wrap:wrap; gap:8px; justify-content:center}
+.small-note{font-size:12px; color:var(--muted); margin:4px 0 0; text-align:center}
+
+/* summary */
+.summary{padding:14px 16px}
+.summary h2{margin:0 0 8px; font-size:17px}
+.summary ul{margin:6px 0 0; padding-left:18px}
+
+/* drawer */
+.scrim{position:fixed; inset:0; background:rgba(0,0,0,.28); opacity:0; pointer-events:none; transition:opacity .2s; z-index:10}
+.scrim.open{opacity:1; pointer-events:auto}
+.drawer{position:fixed; top:0; right:0; bottom:0; width:min(420px,100%); background:var(--bg); z-index:11; transform:translateX(100%); transition:transform .22s ease; display:flex; flex-direction:column; box-shadow:-8px 0 30px rgba(0,0,0,.12)}
+.drawer.open{transform:none}
+.drawer-head{display:flex; align-items:center; padding:14px 16px; padding-top:max(14px, env(safe-area-inset-top)); border-bottom:1px solid var(--line)}
+.drawer-head h2{margin:0; font-size:18px; flex:1}
+.drawer-body{overflow-y:auto; padding:8px 16px 40px; -webkit-overflow-scrolling:touch}
+.group{margin-top:18px}
+.group h3{font-size:12px; text-transform:uppercase; letter-spacing:.12em; color:var(--muted); margin:0 0 8px}
+.row{display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:none}
+.row label.lab{flex:1; font-size:15px}
+.row .hint{display:block; font-size:12px; color:var(--muted); margin-top:2px}
+select, input[type=number]{font:inherit; font-size:15px; padding:8px 10px; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--ink)}
+input[type=number]{width:84px}
+.row input[type=range]{width:150px; accent-color:var(--accent)}
+.switch{position:relative; width:50px; height:30px; flex:none}
+.switch input{opacity:0; width:0; height:0}
+.switch span{position:absolute; inset:0; background:#cfc8ba; border-radius:30px; transition:.15s; cursor:pointer}
+.switch span::before{content:""; position:absolute; width:24px; height:24px; left:3px; top:3px; background:#fff; border-radius:50%; transition:.15s}
+.switch input:checked + span{background:var(--accent)}
+.switch input:checked + span::before{transform:translateX(20px)}
+.toast{position:fixed; left:50%; bottom:24px; transform:translateX(-50%) translateY(20px); background:var(--ink); color:#fff; padding:12px 18px; border-radius:12px; font-size:15px; opacity:0; transition:.25s; pointer-events:none; z-index:20; max-width:90vw; text-align:center}
+.toast.show{opacity:1; transform:translateX(-50%)}
+@media (min-width:900px){ .chip{max-width:70px; height:66px; font-size:28px} .chip.entry{max-width:130px} #trace{height:280px} }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Note Transitions</h1><div class="lvl" id="lvlLabel"></div></div>
+  <div class="spacer"></div>
+  <button class="icon-btn" id="openSettings" aria-label="Settings">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+  </button>
+</header>
+
+<main>
+<div class="stage">
+  <div class="pickers">
+    <select id="pLevel" aria-label="Level"></select>
+    <select id="pType" aria-label="Transition type">
+      <option value="lip">Lip slur</option>
+      <option value="fingered">Fingered slur</option>
+      <option value="tongued">Tongued legato</option>
+      <option value="mixed">Mixed</option>
+    </select>
+  </div>
+
+  <div class="card stave-card">
+    <div id="stave"></div>
+    <div class="phrase-label" id="phraseLabel"></div>
+  </div>
+
+  <div class="status" id="status">Ready</div>
+  <div class="count-row" id="countRow"></div>
+  <div class="timeline" id="timeline"><div class="fill" id="tlFill"></div></div>
+
+  <div class="controls">
+    <button class="btn primary" id="startBtn">Start</button>
+  </div>
+
+  <div class="card review" id="review" hidden>
+    <div class="strip">
+      <button class="icon-btn" id="prevWin" aria-label="Previous change">‹</button>
+      <div class="lab" id="winLabel"></div>
+      <button class="icon-btn" id="nextWin" aria-label="Next change">›</button>
+    </div>
+    <canvas id="trace"></canvas>
+    <div class="pb">
+      <button class="btn small" id="playBtn">❚❚ Pause</button>
+      <button class="tog on" id="loopBtn">Loop</button>
+      <div class="seg-ctl" id="speedCtl"><button data-s="1" class="on">1×</button><button data-s="0.75">0.75×</button><button data-s="0.5">0.5×</button></div>
+      <button class="tog" id="widenBtn">Widen</button>
+    </div>
+    <p class="q">How much of the change was I actually listening to?</p>
+    <div class="pct"><input type="range" id="att" min="0" max="100" step="1" value="50"><output id="attOut">50%</output></div>
+    <div class="tags" id="tags"></div>
+    <p class="small-note" id="tagNote">Tags for this change describe what you heard. They aren't scored.</p>
+    <div class="controls">
+      <button class="btn next" id="saveBtn">Save &amp; next ▸</button>
+      <button class="btn small" id="redoBtn">Redo (don't log)</button>
+    </div>
+  </div>
+
+  <div class="card summary" id="summary" hidden></div>
+
+  <div class="meta"><span id="repMeta">Reps: 0</span><span id="tempoMeta"></span><span id="syncMeta"></span><a href="#" id="endBtn">Session summary</a></div>
+</div>
+</main>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Settings">
+  <div class="drawer-head"><h2>Settings</h2><button class="icon-btn" id="closeSettings" aria-label="Close">✕</button></div>
+  <div class="drawer-body">
+    <div class="group">
+      <h3>Metronome</h3>
+      <div class="row"><label class="lab" for="sTempo">Tempo<span class="hint">40–120 bpm, 4/4</span></label><input type="number" id="sTempo" min="40" max="120" step="1"></div>
+      <div class="row"><label class="lab" for="sSub">Lead-in subdivision<span class="hint">Played on the last beat before each change</span></label>
+        <select id="sSub"><option value="8">Quaver (4 &amp;)</option><option value="trip">Triplet (4 trip let)</option><option value="16">Semiquaver (4 e &amp; a)</option></select></div>
+      <div class="row"><label class="lab" for="sDensity">Click density<span class="hint">Every note start is silent whatever you choose</span></label>
+        <select id="sDensity"><option value="full">Full</option><option value="leadins">Lead-ins only</option><option value="off">Off after count-in</option></select></div>
+      <div class="row"><label class="lab" for="sClickVol">Click volume</label><input type="range" id="sClickVol" min="0" max="1" step="0.05"></div>
+    </div>
+    <div class="group">
+      <h3>Phrase</h3>
+      <div class="row"><label class="lab" for="sValue">Note value</label>
+        <select id="sValue"><option value="level">Level default</option><option value="w">Semibreve</option><option value="h">Minim</option><option value="q">Crotchet</option></select></div>
+      <div class="row"><label class="lab" for="sCap">Top partial<span class="hint">Caps the highest note at every level</span></label>
+        <select id="sCap"><option value="4">4th (C5 open)</option><option value="5">5th (E5 open)</option><option value="6">6th (G5 open)</option></select></div>
+    </div>
+    <div class="group">
+      <h3>Capture window</h3>
+      <div class="row"><label class="lab" for="sBefore">Beats before the change</label><select id="sBefore"></select></div>
+      <div class="row"><label class="lab" for="sAfter">Beats after the change</label><select id="sAfter"></select></div>
+      <div class="row"><label class="lab" for="sLat">Latency offset<span class="hint">Normally the grid is set from the clicks captured in each take. This is used only when they can't be heard (e.g. headphones): milliseconds added to the browser's estimate.</span></label><input type="number" id="sLat" min="-300" max="500" step="5"></div>
+      <div class="row"><label class="lab" for="sConcert">Concert pitch labels<span class="hint">Off = written pitch for B♭ trumpet</span></label><label class="switch"><input type="checkbox" id="sConcert"><span></span></label></div>
+    </div>
+    <div class="group">
+      <h3>Log</h3>
+      <div class="row"><label class="lab">Gist sync<span class="hint" id="gistHint"></span></label><button class="tog" id="syncBtn">Sync now</button></div>
+      <div class="row"><label class="lab">Export log<span class="hint">Copies the whole log as JSON</span></label><button class="tog" id="copyBtn">Copy</button></div>
+    </div>
+  </div>
+</aside>
+<div class="toast" id="toast"></div>
+
+<script src="vendor/vexflow-4.2.3.min.js"></script>
+<script src="shared/trainer-review.js"></script>
+<script>
+(() => {
+"use strict";
+const VF = Vex.Flow;
+const $ = id => document.getElementById(id);
+
+/* ================= Config ================= */
+const TRANSPOSE = -2; // B♭ trumpet: written → concert
+// Open partials, written pitch (MIDI). Partial 2 = C4.
+const OPEN = { 2: 60, 3: 67, 4: 72, 5: 76, 6: 79 };
+const VALVES = [ // id, semitones lowered
+  ["0", 0], ["2", 1], ["1", 2], ["1+2", 3], ["2+3", 4], ["1+3", 5], ["1+2+3", 6]
+];
+const VALVE_ID = Object.fromEntries(VALVES.map(([id, l]) => [l, id]));
+const ALL_V = VALVES.map(v => v[1]);
+const VALUES = { w: { beats: 4, name: "semibreves" }, h: { beats: 2, name: "minims" }, q: { beats: 1, name: "crotchets" } };
+// Levels: partial range, valve lowerings, directions, partial steps, note values, transitions per rep.
+const LEVELS = [
+  // Level 1: the fundamental slurs, worked in order (D–G, then C♯–F♯, then C–G), four notes each: low, high, low, high.
+  { name: "1 · Fundamental slurs",   lo: 2, hi: 4, pairs: [[{ p: 3, l: 5 }, { p: 4, l: 5 }], [{ p: 3, l: 6 }, { p: 4, l: 6 }], [{ p: 2, l: 0 }, { p: 3, l: 0 }]],
+    values: ["w", "w", "h"], trans: [3, 3] },
+  { name: "2 · Open, both ways",     lo: 2, hi: 4, valves: [0],   dirs: [1, -1], steps: [1],       values: ["w"],     trans: [1, 1] },
+  { name: "3 · All valve combos",    lo: 2, hi: 4, valves: ALL_V, dirs: [1, -1], steps: [1],       values: ["w"],     trans: [1, 1] },
+  { name: "4 · Up to 5th partial",   lo: 2, hi: 5, valves: ALL_V, dirs: [1, -1], steps: [1],       values: ["w", "h"], trans: [2, 2] },
+  { name: "5 · Skipping a partial",  lo: 2, hi: 5, valves: ALL_V, dirs: [1, -1], steps: [2],       values: ["h"],     trans: [2, 3] },
+  { name: "6 · Up to 6th partial",   lo: 2, hi: 6, valves: ALL_V, dirs: [1, -1], steps: [1, 2],    values: ["h", "q"], trans: [3, 4] },
+  { name: "7 · Random",              lo: 2, hi: 6, valves: ALL_V, dirs: [1, -1], steps: [1, 2, 3], values: ["q"],     trans: [4, 4] }
+];
+const TYPES = { lip: "Lip slur", fingered: "Fingered slur", tongued: "Tongued legato" };
+const TAGS = ["Clean", "Gap", "Scoop", "Crack", "Early", "Late", "Wobble after"];
+const SUBS = { "8": [[0.5, "&"]], "trip": [[1/3, "trip"], [2/3, "let"]], "16": [[0.25, "e"], [0.5, "&"], [0.75, "a"]] };
+const PAD = 0.15; // seconds of extra margin either side of a window
+
+const DEFAULTS = { level: 0, type: "lip", tempo: 60, sub: "8", density: "full", clickVol: 0.8,
+  value: "level", cap: 6, before: 1, after: 1, lat: 0, concert: false };
+const STORE = "noteTransitions.v1", LOG_KEY = "noteTransitions.log";
+let S = Object.assign({}, DEFAULTS, readJSON(STORE, {}));
+function readJSON(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+function save(){ try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {} }
+
+/* ================= Pitch helpers ================= */
+const NAMES = ["C","C♯","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];
+const VFN = ["c","c#","d","eb","e","f","f#","g","ab","a","bb","b"];
+const nameOf = m => NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
+const vfKey = m => VFN[m % 12] + "/" + (Math.floor(m / 12) - 1);
+const pitch = n => OPEN[n.p] - n.l;
+const rnd = a => a[Math.floor(Math.random() * a.length)];
+const rint = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+
+/* ================= Phrase generation ================= */
+function genPhrase(){
+  const L = LEVELS[S.level];
+  const hi = Math.min(L.hi, Number(S.cap)), lo = L.lo;
+  const nT = rint(L.trans[0], L.trans[1]);
+  const value = S.value === "level" ? rnd(L.values) : S.value;
+  const types = [];
+  for (let k = 0; k < nT; k++) types.push(S.type === "mixed" ? rnd(Object.keys(TYPES)) : S.type);
+  if (L.pairs) return genPairPhrase(L, value, types);
+  const anyFingered = types.includes("fingered");
+
+  for (let attempt = 0; attempt < 400; attempt++) {
+    const strict = attempt < 300; // after that, accept fallbacks
+    // Start from the level's own notes; only widen the valve choice if no fingered version fits
+    const notes = [{ p: rint(lo, hi), l: rnd(anyFingered && !strict ? ALL_V : L.valves) }];
+    const trans = [];
+    let ok = true;
+    for (let k = 0; k < nT && ok; k++) {
+      const cur = notes[k];
+      const opts = [];
+      for (const s of L.steps) for (const d of L.dirs) { const np = cur.p + d * s; if (np >= lo && np <= hi) opts.push(np); }
+      if (!opts.length) { ok = false; break; }
+      const np = rnd(opts), dir = np > cur.p ? 1 : -1;
+      let type = types[k], next = { p: np, l: cur.l }, note = "";
+      if (type === "fingered") {
+        const x = pitch(cur), y = pitch(next);
+        let found = null;
+        // Same two pitches on one partial, if they both fit (re-finger the first note only at the start)
+        for (let q = 2; q <= Math.min(6, Number(S.cap)) && !found; q++) {
+          const lx = OPEN[q] - x, ly = OPEN[q] - y;
+          if (lx >= 0 && lx <= 6 && ly >= 0 && ly <= 6 && (k === 0 || (q === cur.p && lx === cur.l))) found = { q, lx, ly };
+        }
+        if (found) {
+          if (k === 0) notes[0] = { p: found.q, l: found.lx };
+          next = { p: found.q, l: found.ly };
+        } else {
+          // A fingered interval of the same size on the current partial
+          const nl = cur.l - dir * Math.abs(y - x);
+          if (nl >= 0 && nl <= 6) next = { p: cur.p, l: nl };
+          else if (strict) { ok = false; break; }
+          else { type = "lip"; note = "no fingered version of this interval, so it's a lip slur"; }
+        }
+      }
+      notes.push(next);
+      trans.push({ type, note });
+    }
+    if (!ok) continue;
+    if (notes.some(n => pitch(n) < 54)) continue;
+    // Level 1 is ascending only, including re-fingered starts
+    if (L.dirs.length === 1 && notes.some((n, i) => i && pitch(n) <= pitch(notes[i - 1]))) continue;
+    return { level: S.level, value, beats: VALUES[value].beats, notes, trans };
+  }
+  return null;
+}
+
+// Fixed-pair levels: alternate the pair's two notes, moving through the pairs in order rep by rep.
+let pairIdx = 0;
+function genPairPhrase(L, value, types){
+  const pair = L.pairs[pairIdx % L.pairs.length];
+  const seq = [0, 1, 0, 1].slice(0, types.length + 1).map(i => pair[i]);
+  const notes = [{ ...seq[0] }], trans = [];
+  const cap = Math.min(6, Number(S.cap));
+  types.forEach((type, k) => {
+    const cur = notes[k], x = pitch(cur), y = pitch(seq[k + 1]);
+    let next = null, note = "";
+    if (type === "fingered") {
+      for (let q = 2; q <= cap && !next; q++) {
+        const lx = OPEN[q] - x, ly = OPEN[q] - y;
+        if (lx >= 0 && lx <= 6 && ly >= 0 && ly <= 6 && lx !== ly && (k === 0 || (q === cur.p && lx === cur.l))) {
+          if (k === 0) notes[0] = { p: q, l: lx };
+          next = { p: q, l: ly };
+        }
+      }
+      if (!next) { type = "lip"; note = "no fingered version here, so it's a lip slur"; }
+    }
+    if (!next) { // lip slur or tongued legato: keep the valves, change partial
+      for (let q = 2; q <= 6 && !next; q++) if (OPEN[q] - cur.l === y) next = { p: q, l: cur.l };
+      if (!next) { next = { ...seq[k + 1] }; type = "fingered"; }
+    }
+    notes.push(next); trans.push({ type, note });
+  });
+  return { level: S.level, value, beats: VALUES[value].beats, notes, trans };
+}
+
+/* ================= Notation ================= */
+const CIRCLED = ["①","②","③","④","⑤"];
+function renderPhrase(ph){
+  const el = $("stave"); el.innerHTML = "";
+  if (!ph) { el.innerHTML = '<p class="phrase-label">No phrase fits these settings. Try a higher top partial.</p>'; return; }
+  const perBar = 4 / ph.beats;
+  const bars = [];
+  ph.notes.forEach((n, i) => { const b = Math.floor(i / perBar); (bars[b] = bars[b] || []).push(i); });
+  const barW = ph.beats === 4 ? 110 : ph.beats === 2 ? 160 : 230, firstW = barW + 70;
+  const W = firstW + (bars.length - 1) * barW + 10, H = 170;
+  const r = new VF.Renderer(el, VF.Renderer.Backends.SVG); r.resize(W, H);
+  const ctx = r.getContext();
+  const vfNotes = [];
+  let x = 4;
+  bars.forEach((idxs, b) => {
+    const w = b === 0 ? firstW : barW;
+    const st = new VF.Stave(x, 30, w);
+    if (b === 0) st.addClef("treble").addTimeSignature("4/4");
+    if (b === bars.length - 1) st.setEndBarType(VF.Barline.type.END);
+    st.setContext(ctx).draw();
+    const ticks = idxs.map(i => {
+      const n = ph.notes[i];
+      const sn = new VF.StaveNote({ clef: "treble", keys: [vfKey(pitch(n))], duration: ph.value, auto_stem: true });
+      const v = new VF.Annotation(VALVE_ID[n.l]).setFont("Arial", 12).setVerticalJustification(VF.Annotation.VerticalJustify.BOTTOM);
+      sn.addModifier(v, 0);
+      if (i > 0) {
+        const t = ph.trans[i - 1];
+        const lab = CIRCLED[i - 1] + (pitch(n) > pitch(ph.notes[i - 1]) ? "↑" : "↓") + (t.type === "tongued" ? " du" : "");
+        sn.addModifier(new VF.Annotation(lab).setFont("Arial", 13, "bold").setVerticalJustification(VF.Annotation.VerticalJustify.TOP), 0);
+        if (t.type === "tongued") sn.addModifier(new VF.Articulation("a-").setPosition(VF.Modifier.Position.ABOVE), 0);
+      }
+      vfNotes.push(sn);
+      return sn;
+    });
+    let left = 4 - idxs.length * ph.beats;
+    while (left > 0) { const d = left >= 2 ? 2 : 1; ticks.push(new VF.StaveNote({ keys: ["b/4"], duration: d === 2 ? "hr" : "qr" })); left -= d; }
+    const voice = new VF.Voice({ num_beats: 4, beat_value: 4 }).setMode(VF.Voice.Mode.SOFT).addTickables(ticks);
+    try { VF.Accidental.applyAccidentals([voice], "C"); } catch (e) {}
+    new VF.Formatter().joinVoices([voice]).formatToStave([voice], st);
+    voice.draw(ctx, st);
+    x += w;
+  });
+  const svg = el.querySelector("svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.removeAttribute("width"); svg.removeAttribute("height");
+  svg.style.width = "100%"; svg.style.height = "auto"; svg.style.maxWidth = Math.max(320, W * 1.6) + "px"; svg.style.margin = "0 auto";
+  const types = [...new Set(ph.trans.map(t => TYPES[t.type]))].join(" / ");
+  const notes = ph.notes.map(n => nameOf(pitch(n))).join(" → ");
+  const fb = ph.trans.find(t => t.note);
+  $("phraseLabel").textContent = `${types} · ${notes} · ${VALUES[ph.value].name}` + (fb ? ` · (${fb.note})` : "");
+}
+
+/* ================= Audio: click (as First Notes) ================= */
+let ac = null, master = null, scheduled = [];
+function ensureAudio(){
+  if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.connect(ac.destination); }
+  if (ac.state === "suspended") ac.resume();
+}
+let noiseBuf = null;
+function click(t, kind){
+  const vol = S.clickVol; if (vol <= 0) return;
+  if (!noiseBuf) {
+    noiseBuf = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.1), ac.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const src = ac.createBufferSource(); src.buffer = noiseBuf;
+  const hp = ac.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = kind === "down" ? 2500 : kind === "beat" ? 1800 : 1400;
+  const lp = ac.createBiquadFilter(); lp.type = "lowpass";  lp.frequency.value = kind === "down" ? 9000 : kind === "beat" ? 7000 : 5000;
+  const g = ac.createGain();
+  const peak = (kind === "sub" ? 0.45 : kind === "down" ? 1.2 : 0.9) * vol, len = kind === "sub" ? 0.025 : 0.04;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 0.001); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  src.connect(hp); hp.connect(lp); lp.connect(g); g.connect(master);
+  src.start(t); src.stop(t + len + 0.02); scheduled.push(src);
+}
+function stopClicks(){ scheduled.forEach(s => { try { s.stop(); } catch (e) {} }); scheduled = []; }
+
+/* ================= Mic: raw PCM ================= */
+let micStream = null, micNode = null, recChunks = [], recording = false;
+const WORKLET = `class R extends AudioWorkletProcessor{constructor(){super();this.on=false;this.b=new Float32Array(2048);this.n=0;this.f=0;
+this.port.onmessage=e=>{this.on=e.data;if(!this.on&&this.n){this.port.postMessage({f:this.f,d:this.b.slice(0,this.n)});this.n=0;}}}
+process(i){const c=i[0]&&i[0][0];if(this.on&&c){if(this.n===0)this.f=currentFrame;this.b.set(c,this.n);this.n+=c.length;
+if(this.n>=2048-128){this.port.postMessage({f:this.f,d:this.b.slice(0,this.n)});this.n=0;}}return true}}
+registerProcessor('nt-rec',R);`;
+async function ensureMic(){
+  if (micStream) return true;
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  } catch (e) { toast("Couldn't get microphone access."); return false; }
+  if (ac.state === "suspended") await ac.resume();
+  const src = ac.createMediaStreamSource(micStream);
+  const sink = ac.createGain(); sink.gain.value = 0; sink.connect(ac.destination);
+  try {
+    const url = URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" }));
+    await ac.audioWorklet.addModule(url);
+    micNode = new AudioWorkletNode(ac, "nt-rec");
+    micNode.port.onmessage = e => recChunks.push(e.data);
+    micNode.setOn = v => micNode.port.postMessage(v);
+  } catch (e) {
+    // Fallback for browsers without AudioWorklet
+    const sp = ac.createScriptProcessor(2048, 1, 1);
+    sp.onaudioprocess = ev => { if (recording) recChunks.push({ f: Math.round(ac.currentTime * ac.sampleRate) - 2048, d: ev.inputBuffer.getChannelData(0).slice(0) }); };
+    micNode = sp; micNode.setOn = () => {};
+  }
+  src.connect(micNode); micNode.connect(sink);
+  return true;
+}
+function latencySec(){
+  let l = (ac.outputLatency || ac.baseLatency || 0);
+  try { const s = micStream.getAudioTracks()[0].getSettings(); if (s.latency) l += s.latency; } catch (e) {}
+  return l + (Number(S.lat) || 0) / 1000;
+}
+function assembleRecording(){
+  if (!recChunks.length) return null;
+  const f0 = recChunks[0].f, last = recChunks[recChunks.length - 1];
+  const out = new Float32Array(last.f + last.d.length - f0);
+  for (const c of recChunks) { const o = c.f - f0; if (o >= 0 && o + c.d.length <= out.length) out.set(c.d, o); }
+  return { data: out, f0, sr: ac.sampleRate };
+}
+
+/* ================= Rep engine ================= */
+let phrase = null, running = false, rafId = null, rep = null; // rep = { phrase, t0, beat, rec, lat, windows }
+function buildTimeline(ph){
+  // positions in beats from the start of the count-in
+  const ev = [];
+  [[0, "1", "down"], [1, "2", "beat"], [2, "3", "beat"], [3, "4", "beat"]].forEach(([p, l, k]) => ev.push({ pos: p, label: l, kind: k, ci: true }));
+  SUBS[S.sub].forEach(([o, l]) => ev.push({ pos: 3 + o, label: l, kind: "sub", ci: true }));
+  const starts = ph.notes.map((_, i) => 4 + i * ph.beats);
+  starts.forEach((s, i) => {
+    const D = ph.beats, last = i === starts.length - 1, lb = s + D - 1;
+    if (S.density === "full") for (let b = 1; b < D; b++) ev.push({ pos: s + b, kind: (s + b) % 4 === 0 ? "down" : "beat" });
+    if (!last) {
+      if (S.density === "leadins" && D > 1) ev.push({ pos: lb, kind: "beat" });
+      if (S.density !== "off") SUBS[S.sub].forEach(([o]) => ev.push({ pos: lb + o, kind: "sub" }));
+    }
+  });
+  const silent = new Set(starts);
+  return { ev: ev.filter(e => !silent.has(e.pos)), starts, end: 4 + ph.notes.length * ph.beats };
+}
+
+function renderChips(ev){
+  const row = $("countRow"); row.innerHTML = "";
+  ev.forEach(e => { const c = document.createElement("div"); c.className = "chip" + (e.kind === "sub" ? " sub" : ""); c.textContent = e.label; row.appendChild(c); });
+  const en = document.createElement("div"); en.className = "chip entry"; en.textContent = "PLAY"; row.appendChild(en);
+  return [...row.children];
+}
+function renderTimelineBar(ph){
+  const tl = $("timeline");
+  tl.querySelectorAll(".seg,.num").forEach(e => e.remove());
+  if (!ph) return;
+  const n = ph.notes.length;
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement("div"); s.className = "seg";
+    s.style.left = (i / n * 100) + "%"; s.style.width = (100 / n) + "%"; tl.appendChild(s);
+    if (i) { const m = document.createElement("div"); m.className = "num"; m.style.left = (i / n * 100) + "%"; m.textContent = CIRCLED[i - 1]; tl.appendChild(m); }
+  }
+  $("tlFill").style.width = "0%";
+}
+
+async function startRep(){
+  if (!phrase) return;
+  ensureAudio();
+  if (!(await ensureMic())) return;
+  stopPlayback(); $("review").hidden = true; $("summary").hidden = true;
+  running = true; setStartBtn();
+  const ph = phrase, beat = 60 / S.tempo;
+  const { ev, starts, end } = buildTimeline(ph);
+  const t0 = ac.currentTime + 0.25;
+  ev.forEach(e => { e.t = t0 + e.pos * beat; click(e.t, e.kind); });
+  recChunks = []; recording = true; micNode.setOn(true);
+  rep = { phrase: ph, t0, beat, starts, tempo: S.tempo, clicks: ev.map(e => e.t) };
+  const ciEv = ev.filter(e => e.ci), chips = renderChips(ciEv);
+  const tEnd = t0 + end * beat;
+  const frame = () => {
+    if (!running) return;
+    const now = ac.currentTime, pos = (now - t0) / beat;
+    chips.forEach(c => c.classList.remove("on"));
+    if (pos < 4) {
+      let cur = -1; ciEv.forEach((e, i) => { if (e.pos <= pos) cur = i; });
+      if (cur >= 0 && pos - ciEv[cur].pos < 0.3) chips[cur].classList.add("on");
+      setStatus(pos < 0 ? "Get ready" : "Count in");
+    } else if (now < tEnd) {
+      if (pos - 4 < 0.6) chips[chips.length - 1].classList.add("on");
+      const i = Math.min(ph.notes.length - 1, Math.floor((pos - 4) / ph.beats));
+      const intoNote = pos - starts[i];
+      const leadIn = i < ph.notes.length - 1 && intoNote >= ph.beats - 1;
+      if (leadIn) setStatus("Change " + CIRCLED[i] + " next", true);
+      else setStatus(intoNote < 0.6 && i > 0 ? "Change " + CIRCLED[i - 1] : "Note " + (i + 1) + " · listen", intoNote < 0.6 && i > 0);
+      $("tlFill").style.width = Math.min(100, (pos - 4) / (end - 4) * 100) + "%";
+    } else {
+      $("tlFill").style.width = "100%";
+      finishRep(); return;
+    }
+    rafId = requestAnimationFrame(frame);
+  };
+  rafId = requestAnimationFrame(frame);
+}
+function stopRep(){
+  running = false; cancelAnimationFrame(rafId); stopClicks();
+  recording = false; if (micNode) micNode.setOn(false);
+  $("countRow").innerHTML = ""; setStatus("Stopped"); setStartBtn();
+}
+async function finishRep(){
+  running = false; cancelAnimationFrame(rafId);
+  setStatus("Listening back"); setStartBtn();
+  await new Promise(r => setTimeout(r, PAD * 1000 + 350)); // catch the tail of the last note + padding
+  recording = false; micNode.setOn(false);
+  await new Promise(r => setTimeout(r, 120));
+  $("countRow").innerHTML = "";
+  rep.rec = assembleRecording();
+  if (rep.rec) {
+    // Use the delay measured from the count-in clicks in this take; fall back to the estimate + offset.
+    const entry = rep.t0 + 4 * rep.beat;
+    const m = TrainerReview.measureClickDelay(rep.rec, rep.clicks.filter(t => t < entry));
+    rep.latMeasured = !!m; rep.lat = m ? m.delay : latencySec();
+  }
+  if (!rep.rec) { toast("Nothing was recorded. Check the mic."); setStatus("Ready"); return; }
+  rep.windows = rep.phrase.trans.map((t, k) => ({ k, change: rep.t0 + rep.starts[k + 1] * rep.beat, tags: new Set(), cache: {} }));
+  openReview();
+}
+
+/* ================= Review & playback ================= */
+let win = 0, widen = false, speed = 1, loopOn = true, playSrc = null, playStart = 0, playSeg = null, loopTimer = null, playing = false;
+function windowSpan(w){
+  const extra = widen ? 1 : 0;
+  const a = w.change - (Number(S.before) + extra) * rep.beat, b = w.change + (Number(S.after) + extra) * rep.beat;
+  return { a, b, pa: a - PAD, pb: b + PAD };
+}
+function segment(w){
+  const key = widen ? "w" : "n";
+  if (w.cache[key]) return w.cache[key];
+  const sp = windowSpan(w), r = rep.rec;
+  const idx = t => Math.round((t + rep.lat) * r.sr) - r.f0;
+  const i0 = idx(sp.pa), i1 = idx(sp.pb);
+  const data = new Float32Array(Math.max(1, i1 - i0));
+  for (let i = 0; i < data.length; i++) { const j = i0 + i; data[i] = j >= 0 && j < r.data.length ? r.data[j] : 0; }
+  return (w.cache[key] = { data, sr: r.sr, sp, pitch: null, stretched: {} });
+}
+function openReview(){
+  win = 0; widen = false; $("widenBtn").classList.remove("on");
+  $("att").value = 50; $("attOut").textContent = "50%";
+  $("review").hidden = false;
+  setStatus("Review");
+  showWindow();
+  $("review").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+function showWindow(){
+  const n = rep.windows.length, w = rep.windows[win], ph = rep.phrase, t = ph.trans[win];
+  const a = ph.notes[win], b = ph.notes[win + 1];
+  const up = pitch(b) > pitch(a);
+  $("winLabel").innerHTML = `Change ${win + 1} of ${n} <span class="dir ${up ? "up" : "down"}">${up ? "↑ Up" : "↓ Down"}</span><span class="sub">${TYPES[t.type]} · ${disp(pitch(a))} (${VALVE_ID[a.l]}) → ${disp(pitch(b))} (${VALVE_ID[b.l]})</span>`;
+  $("prevWin").style.visibility = win > 0 ? "visible" : "hidden";
+  $("nextWin").style.visibility = win < n - 1 ? "visible" : "hidden";
+  document.querySelectorAll("#tags .tog").forEach(el => el.classList.toggle("on", w.tags.has(el.dataset.t)));
+  const seg = segment(w);
+  if (!seg.pitch) seg.pitch = yin(seg.data, seg.sr);
+  drawTrace();
+  playLoop();
+}
+function disp(m){ return nameOf(S.concert ? m + TRANSPOSE : m); }
+
+function stopPlayback(){
+  playing = false; clearTimeout(loopTimer);
+  if (playSrc) { playSrc.onended = null; try { playSrc.stop(); } catch (e) {} playSrc = null; }
+  $("playBtn").textContent = "▶ Play";
+}
+function playLoop(){
+  stopPlayback();
+  if (!rep || !rep.windows) return;
+  const seg = segment(rep.windows[win]);
+  const key = String(speed);
+  if (!seg.stretched[key]) seg.stretched[key] = speed === 1 ? seg.data : wsola(seg.data, speed, seg.sr);
+  const x = seg.stretched[key];
+  const buf = ac.createBuffer(1, x.length, seg.sr); buf.getChannelData(0).set(x);
+  const go = () => {
+    const s = ac.createBufferSource(); s.buffer = buf; s.connect(master);
+    playSrc = s; playSeg = seg; playStart = ac.currentTime + 0.03; s.start(playStart);
+    s.onended = () => { playSrc = null; if (playing && loopOn) loopTimer = setTimeout(go, 500); else { playing = false; $("playBtn").textContent = "▶ Play"; } };
+  };
+  playing = true; $("playBtn").textContent = "❚❚ Pause";
+  go(); animate();
+}
+function animate(){
+  drawTrace();
+  if (playing || playSrc) requestAnimationFrame(animate);
+}
+
+/* ---------- drawing ---------- */
+const cv = $("trace");
+function drawTrace(){
+  if (!rep || !rep.windows) return;
+  const w = rep.windows[win], seg = segment(w), sp = seg.sp;
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const dur = sp.pb - sp.pa, X = t => (t - sp.pa) / dur * W; // t in grid (context) time
+  // waveform envelope
+  const d = seg.data, per = d.length / W;
+  let peak = 1e-4; for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > peak) peak = v; }
+  g.fillStyle = "#cfe5e1";
+  g.beginPath(); g.moveTo(0, H / 2);
+  const env = [];
+  for (let x = 0; x < W; x++) { let m = 0; const a = Math.floor(x * per), b = Math.floor((x + 1) * per); for (let i = a; i < b; i++) { const v = Math.abs(d[i]); if (v > m) m = v; } env.push(m / peak); }
+  env.forEach((v, x) => g.lineTo(x, H / 2 - v * H * 0.45));
+  for (let x = W - 1; x >= 0; x--) g.lineTo(x, H / 2 + env[x] * H * 0.45);
+  g.closePath(); g.fill();
+  // padding dimmed
+  g.fillStyle = "rgba(246,243,236,.75)";
+  g.fillRect(0, 0, X(sp.a), H); g.fillRect(X(sp.b), 0, W - X(sp.b), H);
+  // beat grid
+  g.strokeStyle = "rgba(0,0,0,.14)"; g.lineWidth = 1;
+  for (let k = -4; k <= 4; k++) { const t = w.change + k * rep.beat; if (t > sp.pa && t < sp.pb && k) { g.beginPath(); g.moveTo(X(t), 0); g.lineTo(X(t), H); g.stroke(); } }
+  // pitch axis: target pitches
+  const ph = rep.phrase, pa = pitch(ph.notes[win]), pb = pitch(ph.notes[win + 1]);
+  const lo = Math.min(pa, pb) - 3, hi = Math.max(pa, pb) + 3;
+  const Y = m => H - 14 - (m - lo) / (hi - lo) * (H - 28);
+  g.font = "12px -apple-system,Helvetica,Arial,sans-serif"; g.textBaseline = "middle";
+  [pa, pb].forEach(m => {
+    g.strokeStyle = "rgba(224,161,0,.7)"; g.setLineDash([6, 5]); g.beginPath(); g.moveTo(0, Y(m)); g.lineTo(W, Y(m)); g.stroke(); g.setLineDash([]);
+    g.fillStyle = "#8a6a00"; g.fillText(disp(m), 6, Y(m) - 9);
+  });
+  if (!rep.latMeasured) { g.fillStyle = "#b4462b"; g.font = "11px -apple-system,Helvetica,Arial,sans-serif"; g.fillText("grid estimated: clicks not heard", W - 190, 12); }
+  // change line
+  g.strokeStyle = "#b4462b"; g.lineWidth = 2; g.beginPath(); g.moveTo(X(w.change), 0); g.lineTo(X(w.change), H); g.stroke();
+  // pitch trace (gaps where unsure, break on jumps)
+  if (seg.pitch) {
+    g.strokeStyle = "#0f6b63"; g.lineWidth = 2.5; g.lineJoin = "round";
+    let prev = null; g.beginPath();
+    seg.pitch.forEach(f => {
+      if (f.m == null) { prev = null; return; }
+      const m = f.m - TRANSPOSE; // concert → written; guide lines are written too
+      const x = X(sp.pa + f.t), y = Y(Math.max(lo - 1, Math.min(hi + 1, m)));
+      if (prev == null || Math.abs(m - prev) > 1) g.moveTo(x, y); else g.lineTo(x, y);
+      prev = m;
+    });
+    g.stroke();
+  }
+  // playhead
+  if (playSrc && playSeg === seg) {
+    const el = (ac.currentTime - playStart) * speed;
+    if (el >= 0) { const x = X(sp.pa + el); g.strokeStyle = "#1c1b19"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+  }
+}
+
+const { yin, wsola } = TrainerReview;
+
+/* ================= Log ================= */
+let LOG = readJSON(LOG_KEY, []);
+const sessionStartIso = new Date().toISOString();
+function saveRep(){
+  const ph = rep.phrase;
+  const entry = {
+    date: new Date().toISOString(), trainer: "note-transitions", level: ph.level + 1, transitionType: S.type,
+    notes: ph.notes.map(n => nameOf(pitch(n))), valves: ph.notes.map(n => VALVE_ID[n.l]),
+    tempo: rep.tempo, noteValue: ph.value, attention: Number($("att").value),
+    transitions: rep.windows.map((w, k) => ({ n: k + 1, type: ph.trans[k].type,
+      direction: pitch(ph.notes[k + 1]) > pitch(ph.notes[k]) ? "up" : "down",
+      from: nameOf(pitch(ph.notes[k])), to: nameOf(pitch(ph.notes[k + 1])), tags: [...w.tags] }))
+  };
+  LOG.push(entry);
+  try { localStorage.setItem(LOG_KEY, JSON.stringify(LOG)); } catch (e) {}
+  gistSync(true);
+  updateMeta();
+}
+function sessionEntries(){ return LOG.filter(e => e.date >= sessionStartIso); }
+// Up and down slurs are kept apart: tendencies on one needn't match the other.
+function dirStats(E){
+  const d = { up: { n: 0, tags: {}, att: [] }, down: { n: 0, tags: {}, att: [] } };
+  E.forEach(e => {
+    const dirsInRep = new Set();
+    e.transitions.forEach(t => {
+      const s = d[t.direction]; if (!s) return;
+      s.n++; dirsInRep.add(t.direction);
+      t.tags.forEach(tag => { s.tags[tag] = (s.tags[tag] || 0) + 1; });
+    });
+    // attention is rated per rep, so it counts towards a direction only when the rep went one way
+    if (dirsInRep.size === 1) d[[...dirsInRep][0]].att.push(e.attention);
+  });
+  return d;
+}
+function dirBlock(E){
+  const d = dirStats(E);
+  return '<div class="dirs">' + ["up", "down"].map(k => {
+    const s = d[k], top = Object.entries(s.tags).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const att = s.att.length ? Math.round(s.att.reduce((a, b) => a + b, 0) / s.att.length) + "% attention" : "";
+    return `<div><h4>${k === "up" ? "↑ Up slurs" : "↓ Down slurs"}</h4><div class="small-note" style="text-align:left">${s.n} change${s.n === 1 ? "" : "s"}${att ? " · " + att : ""}</div>` +
+      (top.length ? "<ul>" + top.map(([t, c]) => `<li>${t}: ${c} (${Math.round(c / s.n * 100)}%)</li>`).join("") + "</ul>" : '<div class="small-note" style="text-align:left">No tags yet</div>') + "</div>";
+  }).join("") + "</div>";
+}
+function showSummary(){
+  stopPlayback();
+  const E = sessionEntries(), el = $("summary");
+  let h = "<h2>Session summary</h2>";
+  if (!E.length) h += "<p>No reps logged yet this session.</p>";
+  else {
+    const avg = Math.round(E.reduce((a, e) => a + e.attention, 0) / E.length);
+    h += `<p><b>${E.length}</b> rep${E.length === 1 ? "" : "s"} · average attention <b>${avg}%</b></p>` + dirBlock(E);
+  }
+  if (LOG.length > E.length) h += `<h3>All sessions (${LOG.length} reps)</h3>` + dirBlock(LOG);
+  el.innerHTML = h; el.hidden = false; el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+/* Gist: same token and Gist as Trumpet Practice; this trainer writes its own file into that Gist. */
+async function gistSync(quiet){
+  const r = await TrainerReview.gistWrite("note-transitions-log.json", { trainer: "note-transitions", version: 1, entries: LOG });
+  if (r.reason === "not-set-up") { if (!quiet) toast("Set up Gist sync in Trumpet Practice first."); return; }
+  $("syncMeta").textContent = r.ok ? "Synced" : "Sync failed";
+  if (!quiet) toast(r.ok ? "Log synced to your Gist." : "Sync failed (" + r.reason + ").");
+}
+
+/* ================= UI ================= */
+function setStatus(t, hot){ const s = $("status"); s.textContent = t; s.classList.toggle("change", !!hot); }
+function setStartBtn(){ const b = $("startBtn"); b.textContent = running ? "Stop" : "Start"; b.className = "btn " + (running ? "stop" : "primary"); }
+let toastT = null;
+function toast(m){ const t = $("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 3200); }
+function updateMeta(){
+  $("repMeta").textContent = "Reps: " + sessionEntries().length;
+  $("tempoMeta").textContent = "♩ = " + S.tempo;
+  $("lvlLabel").textContent = "Level " + LEVELS[S.level].name;
+}
+function newPhrase(){ phrase = genPhrase(); renderPhrase(phrase); renderTimelineBar(phrase); setStatus("Ready"); }
+
+$("pLevel").innerHTML = LEVELS.map((l, i) => `<option value="${i}">Level ${l.name}</option>`).join("");
+const halfBeats = [0.5, 1, 1.5, 2].map(v => `<option value="${v}">${v}</option>`).join("");
+$("sBefore").innerHTML = halfBeats; $("sAfter").innerHTML = halfBeats;
+$("tags").innerHTML = TAGS.map(t => `<button class="tog" data-t="${t}">${t}</button>`).join("");
+
+function syncUI(){
+  $("pLevel").value = S.level; $("pType").value = S.type;
+  $("sTempo").value = S.tempo; $("sSub").value = S.sub; $("sDensity").value = S.density; $("sClickVol").value = S.clickVol;
+  $("sValue").value = S.value; $("sCap").value = S.cap; $("sBefore").value = S.before; $("sAfter").value = S.after;
+  $("sLat").value = S.lat; $("sConcert").checked = S.concert;
+  $("gistHint").textContent = localStorage.getItem("gist_id") ? "Uses the Gist set up in Trumpet Practice; saves after every rep" : "Not set up: connect GitHub in Trumpet Practice first";
+  updateMeta();
+}
+const bind = (id, key, fn, regen) => $(id).addEventListener("change", e => {
+  S[key] = fn(e.target); save(); syncUI(); if (regen && !running) newPhrase();
+  if (key === "before" || key === "after" || key === "lat") { if (rep && rep.windows) { rep.windows.forEach(w => w.cache = {}); if (key === "lat" && !rep.latMeasured) rep.lat = latencySec(); showWindow(); } }
+  if (key === "concert" && rep && rep.windows) showWindow();
+});
+$("pLevel").addEventListener("change", () => { pairIdx = 0; });
+bind("pLevel", "level", t => Number(t.value), true);
+bind("pType", "type", t => t.value, true);
+bind("sTempo", "tempo", t => Math.max(40, Math.min(120, Number(t.value) || 60)));
+bind("sSub", "sub", t => t.value);
+bind("sDensity", "density", t => t.value);
+bind("sClickVol", "clickVol", t => Number(t.value));
+bind("sValue", "value", t => t.value, true);
+bind("sCap", "cap", t => Number(t.value), true);
+bind("sBefore", "before", t => Number(t.value));
+bind("sAfter", "after", t => Number(t.value));
+bind("sLat", "lat", t => Math.max(-300, Math.min(500, Number(t.value) || 0)));
+bind("sConcert", "concert", t => t.checked);
+
+$("startBtn").addEventListener("click", () => { if (running) stopRep(); else startRep(); });
+$("prevWin").addEventListener("click", () => { if (win > 0) { win--; showWindow(); } });
+$("nextWin").addEventListener("click", () => { if (rep && win < rep.windows.length - 1) { win++; showWindow(); } });
+let tx = null;
+cv.addEventListener("touchstart", e => { tx = e.touches[0].clientX; }, { passive: true });
+cv.addEventListener("touchend", e => {
+  if (tx == null) return; const dx = e.changedTouches[0].clientX - tx; tx = null;
+  if (dx < -50) $("nextWin").click(); else if (dx > 50) $("prevWin").click();
+});
+$("playBtn").addEventListener("click", () => { if (playing) stopPlayback(); else { ensureAudio(); playLoop(); } });
+$("loopBtn").addEventListener("click", () => { loopOn = !loopOn; $("loopBtn").classList.toggle("on", loopOn); if (loopOn && !playing) playLoop(); });
+$("speedCtl").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  speed = Number(b.dataset.s);
+  $("speedCtl").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+  if (rep && rep.windows) playLoop();
+});
+$("widenBtn").addEventListener("click", () => { widen = !widen; $("widenBtn").classList.toggle("on", widen); showWindow(); });
+$("att").addEventListener("input", e => { $("attOut").textContent = e.target.value + "%"; });
+$("tags").addEventListener("click", e => {
+  const b = e.target.closest(".tog"); if (!b || !rep || !rep.windows) return;
+  const set = rep.windows[win].tags, t = b.dataset.t;
+  if (set.has(t)) set.delete(t); else set.add(t);
+  b.classList.toggle("on", set.has(t));
+});
+$("saveBtn").addEventListener("click", () => {
+  saveRep(); stopPlayback(); $("review").hidden = true; rep = null; pairIdx++;
+  newPhrase(); toast("Logged. Same level: press Start, or change it above.");
+});
+$("redoBtn").addEventListener("click", () => { stopPlayback(); $("review").hidden = true; rep = null; renderTimelineBar(phrase); setStatus("Ready"); });
+$("endBtn").addEventListener("click", e => { e.preventDefault(); showSummary(); });
+$("syncBtn").addEventListener("click", () => gistSync(false));
+$("copyBtn").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(JSON.stringify(LOG, null, 1)); toast("Log copied."); } catch (e) { toast("Couldn't copy."); }
+});
+const drawer = $("drawer"), scrim = $("scrim");
+$("openSettings").addEventListener("click", () => { drawer.classList.add("open"); scrim.classList.add("open"); });
+const closeDrawer = () => { drawer.classList.remove("open"); scrim.classList.remove("open"); };
+$("closeSettings").addEventListener("click", closeDrawer); scrim.addEventListener("click", closeDrawer);
+document.addEventListener("keydown", e => {
+  if (drawer.classList.contains("open")) { if (e.key === "Escape") closeDrawer(); return; }
+  if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT" && e.target.type !== "range") return;
+  if (e.code === "Space") { e.preventDefault(); if (!$("review").hidden) $("playBtn").click(); else $("startBtn").click(); }
+  else if (e.key === "ArrowLeft" && !$("review").hidden && e.target.type !== "range") $("prevWin").click();
+  else if (e.key === "ArrowRight" && !$("review").hidden && e.target.type !== "range") $("nextWin").click();
+});
+window.addEventListener("resize", () => drawTrace());
+
+syncUI(); newPhrase();
+window.__nt = { genPhrase, yin, wsola, buildTimeline, S, LEVELS, pitch }; // for quick checks
+})();
+</script>
+</body>
+</html>
