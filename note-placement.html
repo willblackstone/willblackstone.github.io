@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f6f3ec">
+<title>Note Placement</title>
+<style>
+:root{
+  --bg:#f6f3ec; --card:#ffffff; --ink:#1c1b19; --muted:#6d685f; --line:#e3ddd1;
+  --accent:#0f6b63; --accent-soft:#d8ece9; --warn:#b4462b; --play:#e0a100; --radius:16px;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:var(--bg); color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  -webkit-tap-highlight-color:transparent;
+}
+button{font:inherit;color:inherit}
+header{display:flex; align-items:center; gap:12px; padding:12px 16px; padding-top:max(12px, env(safe-area-inset-top))}
+header h1{font-size:18px; margin:0; font-weight:700}
+header a{color:var(--muted); text-decoration:none; font-size:14px}
+header .spacer{flex:1}
+main{max-width:760px; margin:0 auto; padding:0 16px 40px; display:flex; flex-direction:column; gap:14px}
+.card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius)}
+.target-card{padding:18px 12px; text-align:center}
+.target-card .big{font-size:clamp(28px, 7vw, 44px); font-weight:800; margin:0}
+.target-card .sub{color:var(--muted); font-size:14px; margin:4px 0 0}
+.status{text-align:center; font-size:15px; color:var(--muted); min-height:20px; font-weight:600; text-transform:uppercase; letter-spacing:.12em}
+.count-row{display:flex; justify-content:center; gap:5px; width:100%}
+.chip{
+  flex:1 1 0; max-width:70px; height:60px; border-radius:12px; border:2px solid var(--line);
+  display:grid; place-items:center; font-size:22px; font-weight:700; color:var(--muted); background:var(--card);
+  transition:background .04s, color .04s, transform .04s;
+}
+.chip.beat{color:var(--ink)}
+.chip.target{border-color:var(--play); border-style:dashed; color:#8a6a00}
+.chip.on{background:var(--accent); border-color:var(--accent); color:#fff; transform:scale(1.06)}
+.chip.target.on{background:var(--play); color:#1c1b19; border-style:solid}
+.controls{display:flex; gap:10px; justify-content:center; flex-wrap:wrap}
+.btn{border-radius:14px; padding:0 22px; height:58px; font-size:19px; font-weight:700; cursor:pointer; background:var(--card); border:1px solid var(--line)}
+.btn.primary{background:var(--accent); color:#fff; border-color:var(--accent); min-width:150px}
+.btn.next{background:var(--play); border-color:var(--play); color:#1c1b19}
+.btn.small{height:44px; font-size:16px; padding:0 14px}
+.btn[hidden]{display:none}
+.review{padding:12px; display:flex; flex-direction:column; gap:12px}
+.review[hidden]{display:none}
+#rvTrace{width:100%; height:200px; display:block; border-radius:10px; background:#faf8f3}
+.result{text-align:center}
+.result .ms{font-size:34px; font-weight:800; font-variant-numeric:tabular-nums}
+.result .ms.early{color:#2b5fb4} .result .ms.late{color:var(--warn)} .result .ms.ontime{color:var(--accent)}
+.result .why{font-size:14px; color:var(--muted); margin-top:2px}
+.pb{display:flex; gap:8px; flex-wrap:wrap; justify-content:center; align-items:center}
+.seg-ctl{display:inline-flex; border:1px solid var(--line); border-radius:12px; overflow:hidden}
+.seg-ctl button{border:none; background:var(--card); padding:0 12px; height:44px; cursor:pointer; font-weight:600}
+.seg-ctl button.on{background:var(--accent); color:#fff}
+.tog{border:1.5px solid var(--line); background:var(--card); border-radius:999px; padding:8px 14px; font-size:15px; cursor:pointer}
+.tog.on{background:var(--accent); border-color:var(--accent); color:#fff}
+.meta{display:flex; justify-content:center; gap:18px; font-size:13px; color:var(--muted); flex-wrap:wrap}
+details.settings{padding:4px 16px 12px}
+details.settings summary{cursor:pointer; font-weight:700; padding:10px 0}
+.row{display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:none}
+.row label.lab{flex:1; font-size:15px}
+.row .hint{display:block; font-size:12px; color:var(--muted); margin-top:2px}
+select, input[type=number]{font:inherit; font-size:15px; padding:8px 10px; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--ink)}
+input[type=number]{width:80px}
+input[type=range]{width:150px; accent-color:var(--accent)}
+input[type=checkbox]{width:22px; height:22px; accent-color:var(--accent)}
+.toggles{display:flex; flex-wrap:wrap; gap:8px; padding:6px 0 4px}
+.toast{position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:12px 18px; border-radius:12px; font-size:15px; opacity:0; transition:.25s; pointer-events:none; max-width:90vw; text-align:center}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <h1>Note Placement</h1>
+  <div class="spacer"></div>
+  <a href="trumpet-suite.html">Suite</a>
+</header>
+<main>
+  <div class="card target-card">
+    <p class="big" id="targetBig">Press Start</p>
+    <p class="sub" id="targetSub">Eight semiquaver clicks. Play any note so it starts exactly on the highlighted one.</p>
+  </div>
+  <div class="status" id="status">Ready</div>
+  <div class="count-row" id="countRow"></div>
+  <div class="controls">
+    <button class="btn primary" id="startBtn">Start</button>
+    <button class="btn" id="againBtn" hidden>↻ Same slot</button>
+    <button class="btn next" id="nextBtn" hidden>Next ▸</button>
+  </div>
+
+  <div class="card review" id="review" hidden>
+    <div class="result"><div class="ms" id="rsMs"></div><div class="why" id="rsWhy"></div></div>
+    <canvas id="rvTrace"></canvas>
+    <div class="pb">
+      <button class="btn small" id="rvPlay">▶ Play</button>
+      <button class="tog on" id="rvLoop">Loop</button>
+      <div class="seg-ctl" id="rvSpeed"><button data-s="1" class="on">1×</button><button data-s="0.75">0.75×</button><button data-s="0.5">0.5×</button></div>
+    </div>
+  </div>
+  <div class="meta"><span id="mCount">Takes: 0</span><span id="mAvg"></span><span id="mBias"></span></div>
+
+  <details class="card settings">
+    <summary>Settings</summary>
+    <div class="row"><label class="lab" for="sTempo">Tempo<span class="hint">Crotchet beats per minute. The 8 clicks are 2 beats of semiquavers.</span></label><input type="number" id="sTempo" min="30" max="160" step="1"></div>
+    <div class="row"><label class="lab" for="sLead">Lead-in<span class="hint">Plain crotchet clicks before the 8 semiquavers, so you have the tempo even when the target is early</span></label>
+      <select id="sLead"><option value="0">None</option><option value="2">2 beats</option><option value="4">4 beats</option></select></div>
+    <div class="row"><label class="lab" for="sSilent">Silent target click<span class="hint">Leaves out the click you're aiming for, so you hear your own entry clearly</span></label><input type="checkbox" id="sSilent"></div>
+    <div class="row" style="display:block"><label class="lab">Target slots<span class="hint">Picked at random from the ones that are on</span></label><div class="toggles" id="slotToggles"></div></div>
+    <div class="row"><label class="lab" for="sClickVol">Click volume</label><input type="range" id="sClickVol" min="0" max="1" step="0.05"></div>
+    <div class="row"><label class="lab" for="sPlayVol">Playback volume</label><input type="range" id="sPlayVol" min="0" max="1" step="0.05"></div>
+    <div class="row"><label class="lab" for="sAutoLevel">Auto level<span class="hint">Lets the browser turn the mic down for loud playing</span></label><input type="checkbox" id="sAutoLevel"></div>
+  </details>
+</main>
+<div class="toast" id="toast"></div>
+
+<script src="shared/trainer-review.js"></script>
+<script>
+(() => {
+"use strict";
+const $ = id => document.getElementById(id);
+const SUBS = ["1","e","&","a","2","e","&","a"];
+const SLOT_NAME = ["1","the e of 1","the & of 1","the a of 1","2","the e of 2","the & of 2","the a of 2"];
+const DEFAULTS = { tempo: 60, lead: 2, silent: true, slots: [1,2,3,4,5,6,7], clickVol: 0.8, playVol: 0.67, autoLevel: true };
+const STORE_KEY = "notePlacement.v1", LOG_KEY = "notePlacement.log";
+let S = (() => { try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(STORE_KEY)) || {}); } catch (e) { return { ...DEFAULTS }; } })();
+const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) {} };
+
+/* ---------- audio ---------- */
+let ac = null, master = null, noiseBuf = null, micStream = null, pcm = null;
+function ensureAudio(){
+  if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.connect(ac.destination); }
+  if (ac.state === "suspended") ac.resume();
+}
+function click(t, kind){
+  const vol = S.clickVol; if (vol <= 0) return;
+  if (!noiseBuf) {
+    noiseBuf = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.1), ac.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const src = ac.createBufferSource(); src.buffer = noiseBuf;
+  const hp = ac.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = kind === "down" ? 2500 : kind === "beat" ? 1800 : 1400;
+  const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = kind === "down" ? 9000 : kind === "beat" ? 7000 : 5000;
+  const g = ac.createGain(), peak = (kind === "sub" ? 0.55 : kind === "down" ? 1.2 : 0.9) * vol, len = kind === "sub" ? 0.025 : 0.04;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 0.001); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  src.connect(hp); hp.connect(lp); lp.connect(g); g.connect(master); src.start(t); src.stop(t + len + 0.02);
+  return src;
+}
+async function ensureMic(){
+  if (micStream && pcm) return true;
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: !!S.autoLevel } });
+    if (ac.state === "suspended") await ac.resume();
+    pcm = await TrainerReview.pcmRecorder(ac, micStream);
+    return true;
+  } catch (e) { toast("Couldn't get microphone access. This trainer needs it to hear where your note lands."); return false; }
+}
+function toast(m){ const t = $("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("show"), 3500); }
+
+/* ---------- chips ---------- */
+const countRow = $("countRow");
+function renderChips(target){
+  countRow.innerHTML = SUBS.map((s, i) => `<div class="chip${i % 4 === 0 ? " beat" : ""}${i === target ? " target" : ""}">${s}</div>`).join("");
+}
+renderChips(-1);
+
+/* ---------- onset detection ----------
+   Pitch (YIN) finds where the note is clearly sounding; then walk back through a low-passed
+   loudness envelope (the clicks are bright noise, so low-passing mostly removes them) to where it started. */
+function findOnset(data, sr, fromS, pitch){
+  let ft = null;
+  for (let i = 0; i + 3 < pitch.length; i++) {
+    if (pitch[i].t < fromS) continue;
+    if (pitch[i].m != null && pitch[i + 1].m != null && pitch[i + 2].m != null && pitch[i + 3].m != null) { ft = pitch[i].t; break; }
+  }
+  if (ft == null) return null;
+  const a = Math.exp(-2 * Math.PI * 800 / sr), blk = Math.max(1, Math.round(sr * 0.001));
+  const nb = Math.floor(data.length / blk), env = new Float32Array(nb);
+  let y1 = 0, y2 = 0;
+  for (let b = 0; b < nb; b++) {
+    let m = 0;
+    for (let j = b * blk; j < (b + 1) * blk; j++) { y1 = (1 - a) * data[j] + a * y1; y2 = (1 - a) * y1 + a * y2; const v = Math.abs(y2); if (v > m) m = v; }
+    env[b] = m;
+  }
+  const fb = Math.round(ft * 1000), lo = Math.max(0, Math.round(fromS * 1000) - 1);
+  let ref = 0; for (let b = fb; b < Math.min(nb, fb + 60); b++) if (env[b] > ref) ref = env[b];
+  let b = Math.min(fb, nb - 1); while (b > lo && env[b - 1] > ref * 0.12) b--;
+  return b * blk / sr;
+}
+
+/* ---------- a take ---------- */
+let busy = false, target = -1, lastTarget = -1, rv = null;
+const results = [];
+function pickTarget(){
+  const s = S.slots.length ? S.slots : [1,2,3,4,5,6,7];
+  if (s.length === 1) return s[0];
+  let t; do t = s[Math.floor(Math.random() * s.length)]; while (t === lastTarget);
+  return t;
+}
+function status(t){ $("status").textContent = t; }
+function showTarget(){
+  $("targetBig").textContent = "Land on “" + SUBS[target] + "” · slot " + (target + 1);
+  $("targetSub").textContent = "Start your note exactly on " + SLOT_NAME[target] + ".";
+  renderChips(target);
+}
+
+async function take(sameSlot){
+  if (busy) return; busy = true;
+  ensureAudio(); closeReview();
+  if (!await ensureMic()) { busy = false; return; }
+  if (!sameSlot || target < 0) target = pickTarget();
+  lastTarget = target; showTarget();
+  $("startBtn").hidden = true; $("againBtn").hidden = true; $("nextBtn").hidden = true;
+  const beat = 60 / S.tempo, sq = beat / 4, lead = Number(S.lead);
+  pcm.start();
+  const t0 = ac.currentTime + 0.5, g0 = t0 + lead * beat;
+  const heard = [], slotTimes = [];
+  for (let i = 0; i < lead; i++) { const t = t0 + i * beat; click(t, i === 0 ? "down" : "beat"); heard.push({ t, kind: i === 0 ? "down" : "beat" }); }
+  for (let k = 0; k < 8; k++) {
+    const t = g0 + k * sq, kind = k === 0 ? "down" : k === 4 ? "beat" : "sub"; slotTimes.push(t);
+    if (!(S.silent && k === target)) { click(t, kind); heard.push({ t, kind }); }
+  }
+  const targetT = slotTimes[target], end = g0 + 8 * sq + beat;
+  status(lead ? "Listen…" : "Go");
+  const chips = countRow.children;
+  await new Promise(res => {
+    const tick = () => {
+      const now = ac.currentTime;
+      if (now >= g0 - 0.02) status("Play on “" + SUBS[target] + "”");
+      const k = Math.floor((now - g0) / sq);
+      for (let i = 0; i < 8; i++) chips[i].classList.toggle("on", i === k);
+      if (now >= end) return res();
+      requestAnimationFrame(tick);
+    };
+    tick();
+  });
+  for (const c of chips) c.classList.remove("on");
+  const tk = await pcm.stop();
+  busy = false;
+  $("againBtn").hidden = false; $("nextBtn").hidden = false;
+  if (!tk || !tk.data.length) { status("Nothing recorded"); return; }
+  analyse(tk, { heard, slotTimes, targetT, beat, sq, lead, g0, end });
+}
+
+function analyse(tk, sch){
+  const { data, sr, f0 } = tk;
+  const m = TrainerReview.measureClickDelay(tk, sch.heard.map(h => h.t));
+  const delay = m ? m.delay : TrainerReview.latency(ac, micStream);
+  const toTake = t => t + delay - f0 / sr;   // AudioContext time -> seconds into the take
+  const segA = Math.max(0, toTake(sch.lead ? sch.g0 - sch.beat : sch.g0 - 0.3)), segB = Math.min(data.length / sr, toTake(sch.end));
+  const pitch = TrainerReview.yin(data, sr);
+  const onset = findOnset(data, sr, Math.max(0, toTake(sch.slotTimes[0] - sch.sq)), pitch);
+  const seg = data.slice(Math.round(segA * sr), Math.round(segB * sr));
+  rv = {
+    seg, sr, dur: seg.length / sr, measured: !!m, stretched: {},
+    clicks: sch.heard.map(h => ({ x: toTake(h.t) - segA, kind: h.kind })),
+    slots: sch.slotTimes.map(t => toTake(t) - segA),
+    targetX: toTake(sch.targetT) - segA,
+    onsetX: onset == null ? null : onset - segA
+  };
+  $("review").hidden = false;
+  const ms = $("rsMs"), why = $("rsWhy");
+  if (onset == null || rv.onsetX < 0 || rv.onsetX > rv.dur) {
+    ms.className = "ms"; ms.textContent = "No note found";
+    why.textContent = "Couldn't hear a pitched note after the clicks started. Listen back below.";
+    status("Review");
+  } else {
+    const off = (rv.onsetX - rv.targetX) * 1000, pctSq = Math.abs(off) / (sch.sq * 1000) * 100;
+    ms.className = "ms " + (Math.abs(off) < 10 ? "ontime" : off < 0 ? "early" : "late");
+    ms.textContent = Math.abs(off) < 10 ? Math.round(off) + " ms · on it" : Math.abs(Math.round(off)) + " ms " + (off < 0 ? "early" : "late");
+    why.textContent = Math.round(pctSq) + "% of a semiquaver" + (m ? "" : " · clicks not heard by the mic, so timing uses the browser's latency estimate");
+    results.push(off); logTake(off);
+    status("Review");
+  }
+  updateMeta();
+  rvPlayLoop();
+}
+function logTake(off){
+  let log; try { log = JSON.parse(localStorage.getItem(LOG_KEY)) || []; } catch (e) { log = []; }
+  log.push({ date: new Date().toISOString(), trainer: "note-placement", slot: target + 1, tempo: S.tempo, offsetMs: Math.round(off), silentTarget: !!S.silent, measured: rv.measured });
+  try { localStorage.setItem(LOG_KEY, JSON.stringify(log)); } catch (e) {}
+  TrainerReview.gistWrite("note-placement-log.json", { trainer: "note-placement", version: 1, entries: log });
+}
+function updateMeta(){
+  $("mCount").textContent = "Takes: " + results.length;
+  if (!results.length) return;
+  const avg = results.reduce((a, b) => a + Math.abs(b), 0) / results.length, bias = results.reduce((a, b) => a + b, 0) / results.length;
+  $("mAvg").textContent = "Avg miss: " + Math.round(avg) + " ms";
+  $("mBias").textContent = "Tendency: " + (Math.abs(bias) < 5 ? "centred" : Math.round(Math.abs(bias)) + " ms " + (bias < 0 ? "early" : "late"));
+}
+
+/* ---------- review playback + drawing ---------- */
+const cv = $("rvTrace");
+let rvSpeed = 1, rvLoopOn = true, rvSrc = null, rvStart = 0, rvTimer = null, rvPlaying = false, rvClicks = [];
+function rvStop(){
+  rvPlaying = false; clearTimeout(rvTimer);
+  if (rvSrc) { rvSrc.onended = null; try { rvSrc.stop(); } catch (e) {} rvSrc = null; }
+  rvClicks.forEach(c => { try { c.stop(); } catch (e) {} }); rvClicks = [];
+  $("rvPlay").textContent = "▶ Play"; rvDraw();
+}
+function closeReview(){ rvStop(); rv = null; $("review").hidden = true; }
+function rvPlayLoop(){
+  rvStop(); if (!rv) return; ensureAudio();
+  const k = String(rvSpeed);
+  if (!rv.stretched[k]) rv.stretched[k] = rvSpeed === 1 ? rv.seg : TrainerReview.wsola(rv.seg, rvSpeed, rv.sr);
+  const x = rv.stretched[k], b = ac.createBuffer(1, x.length, rv.sr); b.getChannelData(0).set(x);
+  const go = () => {
+    const s = ac.createBufferSource(); s.buffer = b;
+    const pg = ac.createGain(); pg.gain.value = S.playVol * 3; s.connect(pg); pg.connect(master);
+    rvSrc = s; rvStart = ac.currentTime + 0.03; s.start(rvStart);
+    // the mic didn't pick the clicks up (headphones): put them back into the playback
+    if (!rv.measured) rvClicks = rv.clicks.map(c => click(rvStart + c.x / rvSpeed, c.kind)).filter(Boolean);
+    s.onended = () => { rvSrc = null; if (rvPlaying && rvLoopOn) rvTimer = setTimeout(go, 600); else { rvPlaying = false; $("rvPlay").textContent = "▶ Play"; } };
+  };
+  rvPlaying = true; $("rvPlay").textContent = "❚❚ Pause";
+  go(); (function anim(){ rvDraw(); if (rv && (rvPlaying || rvSrc)) requestAnimationFrame(anim); })();
+}
+function rvDraw(){
+  if (!rv) return;
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W) return;
+  if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const d = rv.seg, per = d.length / W, X = s => s / rv.dur * W, mid = H / 2 + 8;
+  let peak = 1e-4; for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > peak) peak = v; }
+  g.fillStyle = "#cfe5e1"; g.beginPath(); g.moveTo(0, mid);
+  const env = [];
+  for (let x = 0; x < W; x++) { let m = 0; for (let i = Math.floor(x * per); i < Math.floor((x + 1) * per); i++) { const v = Math.abs(d[i]); if (v > m) m = v; } env.push(m / peak); }
+  env.forEach((v, x) => g.lineTo(x, mid - v * (H - 40) * 0.5));
+  for (let x = W - 1; x >= 0; x--) g.lineTo(x, mid + env[x] * (H - 40) * 0.5);
+  g.closePath(); g.fill();
+  g.font = "12px -apple-system,Helvetica,Arial,sans-serif"; g.textAlign = "center";
+  // slot grid + labels; heard clicks drawn solid, the silent target dashed amber
+  rv.slots.forEach((s, i) => {
+    const x = X(s), isT = i === target;
+    g.strokeStyle = isT ? "#e0a100" : "rgba(0,0,0,.28)"; g.lineWidth = isT ? 2.5 : 1;
+    g.setLineDash(isT ? [6, 4] : []); g.beginPath(); g.moveTo(x, 18); g.lineTo(x, H); g.stroke(); g.setLineDash([]);
+    g.fillStyle = isT ? "#8a6a00" : "#6d685f"; g.fillText(SUBS[i], x, 13);
+  });
+  rv.clicks.forEach(c => { if (rv.slots.some(s => Math.abs(s - c.x) < 1e-4)) return; const x = X(c.x); g.strokeStyle = "rgba(0,0,0,.18)"; g.lineWidth = 1; g.beginPath(); g.moveTo(x, 18); g.lineTo(x, H); g.stroke(); });
+  if (rv.onsetX != null && rv.onsetX >= 0 && rv.onsetX <= rv.dur) {
+    const x = X(rv.onsetX);
+    g.strokeStyle = "#0f6b63"; g.lineWidth = 3; g.beginPath(); g.moveTo(x, 22); g.lineTo(x, H); g.stroke();
+    g.fillStyle = "#0f6b63"; g.fillText("you", x, H - 4);
+  }
+  if (rvSrc) {
+    const el = (ac.currentTime - rvStart) * rvSpeed;
+    if (el >= 0) { const x = X(el); g.strokeStyle = "#1c1b19"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, 18); g.lineTo(x, H); g.stroke(); }
+  }
+}
+$("rvPlay").onclick = () => { if (rvPlaying) rvStop(); else rvPlayLoop(); };
+$("rvLoop").onclick = () => { rvLoopOn = !rvLoopOn; $("rvLoop").classList.toggle("on", rvLoopOn); };
+$("rvSpeed").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  rvSpeed = Number(b.dataset.s); $("rvSpeed").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+  if (rv) rvPlayLoop();
+};
+window.addEventListener("resize", rvDraw);
+
+/* ---------- controls ---------- */
+$("startBtn").onclick = () => take(false);
+$("nextBtn").onclick = () => take(false);
+$("againBtn").onclick = () => take(true);
+document.addEventListener("keydown", e => {
+  if (e.target.closest("input,select") || busy) return;
+  if (e.key === " " || e.key === "Enter") { e.preventDefault(); take(false); }
+  else if (e.key === "r") take(true);
+});
+
+/* ---------- settings ---------- */
+function bind(id, key, conv){
+  const el = $(id);
+  if (el.type === "checkbox") el.checked = !!S[key]; else el.value = S[key];
+  el.addEventListener(el.type === "range" ? "input" : "change", () => {
+    S[key] = el.type === "checkbox" ? el.checked : conv(el.value);
+    if (key === "autoLevel" && micStream) { pcm && pcm.close(); pcm = null; micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+    save();
+  });
+}
+bind("sTempo", "tempo", v => Math.min(160, Math.max(30, Number(v) || 60)));
+bind("sLead", "lead", Number);
+bind("sSilent", "silent");
+bind("sClickVol", "clickVol", Number);
+bind("sPlayVol", "playVol", Number);
+bind("sAutoLevel", "autoLevel");
+const slotEl = $("slotToggles");
+function drawSlots(){
+  slotEl.innerHTML = SUBS.map((s, i) => i === 0 ? "" : `<button class="tog${S.slots.includes(i) ? " on" : ""}" data-i="${i}">${i + 1} · ${s}</button>`).join("");
+}
+slotEl.onclick = e => {
+  const b = e.target.closest(".tog"); if (!b) return;
+  const i = Number(b.dataset.i);
+  S.slots = S.slots.includes(i) ? S.slots.filter(x => x !== i) : [...S.slots, i].sort();
+  if (!S.slots.length) S.slots = [i];
+  save(); drawSlots();
+};
+drawSlots();
+})();
+</script>
+</body>
+</html>
