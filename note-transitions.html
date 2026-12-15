@@ -191,6 +191,8 @@ input[type=number]{width:84px}
         <select id="sSub"><option value="8">Quaver (4 &amp;)</option><option value="trip">Triplet (4 trip let)</option><option value="16">Semiquaver (4 e &amp; a)</option></select></div>
       <div class="row"><label class="lab" for="sDensity">Click density<span class="hint">Every note start is silent whatever you choose</span></label>
         <select id="sDensity"><option value="full">Full</option><option value="leadins">Lead-ins only</option><option value="off">Off after count-in</option></select></div>
+      <div class="row"><label class="lab" for="sClickSound">Click sound<span class="hint">Tone is the Long Tones click (high A and E). Noise has no pitch at all.</span></label>
+        <select id="sClickSound"><option value="noise">Noise (unpitched)</option><option value="tone">Tone (Long Tones)</option></select></div>
       <div class="row"><label class="lab" for="sClickVol">Click volume</label><input type="range" id="sClickVol" min="0" max="1" step="0.05"></div>
     </div>
     <div class="group">
@@ -251,7 +253,7 @@ const TAGS = ["Clean", "Gap", "Scoop", "Crack", "Early", "Late", "Wobble after"]
 const SUBS = { "8": [[0.5, "&"]], "trip": [[1/3, "trip"], [2/3, "let"]], "16": [[0.25, "e"], [0.5, "&"], [0.75, "a"]] };
 const PAD = 0.15; // seconds of extra margin either side of a window
 
-const DEFAULTS = { level: 0, type: "lip", tempo: 60, sub: "8", density: "full", clickVol: 0.8,
+const DEFAULTS = { level: 0, type: "lip", tempo: 60, sub: "8", density: "full", clickVol: 0.8, clickSound: "noise",
   value: "level", cap: 6, before: 1, after: 1, lat: 0, concert: false };
 const STORE = "noteTransitions.v1", LOG_KEY = "noteTransitions.log";
 let S = Object.assign({}, DEFAULTS, readJSON(STORE, {}));
@@ -411,6 +413,15 @@ function ensureAudio(){
 let noiseBuf = null;
 function click(t, kind){
   const vol = S.clickVol; if (vol <= 0) return;
+  if (S.clickSound === "tone") {
+    // Long Tones' click: a short triangle blip. Only its two high pitches (A6, E6), above the trumpet's range here.
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = "triangle"; o.frequency.value = kind === "sub" ? 1320 : 1760;
+    const peak = (kind === "sub" ? 0.6 : kind === "down" ? 1.0 : 0.9) * vol, len = kind === "sub" ? 0.045 : 0.05;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + len + 0.03); scheduled.push(o);
+    return;
+  }
   if (!noiseBuf) {
     noiseBuf = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.1), ac.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -778,7 +789,7 @@ $("tags").innerHTML = TAGS.map(t => `<button class="tog" data-t="${t}">${t}</but
 
 function syncUI(){
   $("pLevel").value = S.level; $("pType").value = S.type;
-  $("sTempo").value = S.tempo; $("sSub").value = S.sub; $("sDensity").value = S.density; $("sClickVol").value = S.clickVol;
+  $("sTempo").value = S.tempo; $("sSub").value = S.sub; $("sDensity").value = S.density; $("sClickVol").value = S.clickVol; $("sClickSound").value = S.clickSound;
   $("sValue").value = S.value; $("sCap").value = S.cap; $("sBefore").value = S.before; $("sAfter").value = S.after;
   $("sLat").value = S.lat; $("sConcert").checked = S.concert;
   $("gistHint").textContent = localStorage.getItem("gist_id") ? "Uses the Gist set up in Trumpet Practice; saves after every rep" : "Not set up: connect GitHub in Trumpet Practice first";
@@ -796,6 +807,8 @@ bind("sTempo", "tempo", t => Math.max(40, Math.min(120, Number(t.value) || 60)))
 bind("sSub", "sub", t => t.value);
 bind("sDensity", "density", t => t.value);
 bind("sClickVol", "clickVol", t => Number(t.value));
+bind("sClickSound", "clickSound", t => t.value);
+$("sClickSound").addEventListener("change", () => { ensureAudio(); const t = ac.currentTime + 0.05; click(t, "beat"); click(t + 0.25, "sub"); }); // preview
 bind("sValue", "value", t => t.value, true);
 bind("sCap", "cap", t => Number(t.value), true);
 bind("sBefore", "before", t => Number(t.value));

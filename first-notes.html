@@ -274,6 +274,8 @@ input[type=range]{width:150px; accent-color:var(--accent)}
         <select id="sRefLen"><option value="short">Short pip</option><option value="medium">Medium</option><option value="long">Long</option></select></div>
       <div class="row"><label class="lab" for="sRefVol">Reference volume</label><input type="range" id="sRefVol" min="0" max="1" step="0.05"></div>
       <div class="row"><label class="lab" for="sPlayVol">Playback volume<span class="hint">Volume of your recorded take when replayed</span></label><input type="range" id="sPlayVol" min="0" max="1" step="0.05"></div>
+      <div class="row"><label class="lab" for="sClickSound">Click sound<span class="hint">Tone is the Long Tones click (high A and E). Noise has no pitch at all.</span></label>
+        <select id="sClickSound"><option value="noise">Noise (unpitched)</option><option value="tone">Tone (Long Tones)</option></select></div>
       <div class="row"><label class="lab" for="sClickVol">Click volume</label><input type="range" id="sClickVol" min="0" max="1" step="0.05"></div>
       <div class="row"><label class="lab" for="sRec">Record &amp; replay<span class="hint">Records from one beat before your entry to the end of the note, so you can listen back</span></label><label class="switch"><input type="checkbox" id="sRec"><span></span></label></div>
       <div class="row"><label class="lab" for="sReview">Review after each note<span class="hint">Records each note, then waits while you listen back (slowed down if you like), rate how much of the start you were listening to and tag what you heard. Off = no interruptions.</span></label><label class="switch"><input type="checkbox" id="sReview"><span></span></label></div>
@@ -368,7 +370,7 @@ const DEFAULTS = {
   tempo: 72, pattern: "4ea", bars: 1,
   inst: "bb-tpt", lo: 60, hi: 72, acc: false, contrast: -4,
   dyn: ["mp","mf"], len: ["16","8","q","h","w"], art: ["plain","stacc","accent","tenuto"],
-  ref: true, refLen: "short", refVol: 0.5, playVol: 0.67, clickVol: 0.8, rec: false, autoReplay: false, autoLevel: true, review: false
+  ref: true, refLen: "short", refVol: 0.5, playVol: 0.67, clickVol: 0.8, clickSound: "noise", rec: false, autoReplay: false, autoLevel: true, review: false
 };
 
 /* ---------------- Settings ---------------- */
@@ -510,6 +512,15 @@ function getNoise(){
 function click(t, kind){
   const vol = S.clickVol;
   if (vol <= 0) return;
+  if (S.clickSound === "tone") {
+    // Long Tones' click: a short triangle blip. Only its two high pitches (A6, E6), above the trumpet's range here.
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = "triangle"; o.frequency.value = kind === "sub" ? 1320 : 1760;
+    const peak = (kind === "sub" ? 0.6 : kind === "down" ? 1.0 : 0.9) * vol, len = kind === "sub" ? 0.045 : 0.05;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + len + 0.03); track(o);
+    return;
+  }
   const src = ac.createBufferSource(); src.buffer = getNoise();
   const hp = ac.createBiquadFilter(); hp.type = "highpass";
   hp.frequency.value = kind === "down" ? 2500 : kind === "beat" ? 1800 : 1400;
@@ -1109,6 +1120,7 @@ function syncUI(){
   $("sRefVol").value = S.refVol;
   $("sPlayVol").value = S.playVol == null ? 0.67 : S.playVol;
   $("sClickVol").value = S.clickVol;
+  $("sClickSound").value = S.clickSound || "noise";
   $("sRec").checked = !!S.rec;
   $("sAutoReplay").checked = !!S.autoReplay;
   $("sReview").checked = !!S.review;
@@ -1145,6 +1157,10 @@ $("sRefLen").addEventListener("change", e => { S.refLen = e.target.value; commit
 $("sRefVol").addEventListener("input", e => { S.refVol = Number(e.target.value); commit(); });
 $("sPlayVol").addEventListener("input", e => { S.playVol = Number(e.target.value); commit(); });
 $("sClickVol").addEventListener("input", e => { S.clickVol = Number(e.target.value); commit(); });
+$("sClickSound").addEventListener("change", e => {
+  S.clickSound = e.target.value; commit();
+  ensureAudio(); const t = ac.currentTime + 0.05; click(t, "beat"); click(t + 0.25, "sub"); // preview
+});
 $("sRec").addEventListener("change", e => {
   S.rec = e.target.checked; commit();
   if (!S.rec) { replayBtn.hidden = true; if (!running) releaseMic(); }
