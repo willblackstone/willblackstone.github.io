@@ -38,6 +38,10 @@ li.item.over{border-color:var(--accent); box-shadow:0 -3px 0 var(--accent)}
 .btn.primary{background:var(--accent); color:#fff; border-color:var(--accent)}
 .btn.next{background:var(--play); border-color:var(--play); color:#1c1b19}
 .total{margin-left:auto; color:var(--muted); font-size:15px; font-variant-numeric:tabular-nums}
+.micmsg{margin-top:16px; padding:14px 16px; border-radius:var(--radius); background:var(--card); border:1px solid var(--line); font-size:15px; line-height:1.5}
+.micmsg.bad{border-color:var(--warn)}
+.micmsg .row{margin-top:12px}
+.micmsg .btn{height:44px; font-size:15px}
 .empty{color:var(--muted); text-align:center; padding:24px; border:1.5px dashed var(--line); border-radius:var(--radius)}
 
 /* player */
@@ -74,6 +78,7 @@ iframe{flex:1; border:0; width:100%; background:var(--bg)}
     <span class="total" id="total"></span>
   </div>
   <div class="row"><button class="btn primary" id="startBtn">▶ Start routine</button></div>
+  <div class="micmsg" id="micMsg" hidden></div>
 </main>
 
 <div id="player" hidden>
@@ -96,10 +101,10 @@ iframe{flex:1; border:0; width:100%; background:var(--bg)}
 const $ = id => document.getElementById(id);
 const APPS = [
   { id: "longtones", name: "Long Tones", href: "longtones.html" },
-  { id: "first-notes", name: "First Notes", href: "first-notes.html" },
-  { id: "note-transitions", name: "Note Transitions", href: "note-transitions.html" },
-  { id: "note-placement", name: "Note Placement", href: "note-placement.html" },
-  { id: "bounce", name: "Bounce Articulation Trainer", href: "bounce-trainer-2.html" }
+  { id: "first-notes", name: "First Notes", href: "first-notes.html", mic: true },
+  { id: "note-transitions", name: "Note Transitions", href: "note-transitions.html", mic: true },
+  { id: "note-placement", name: "Note Placement", href: "note-placement.html", mic: true },
+  { id: "bounce", name: "Bounce Articulation Trainer", href: "bounce-trainer-2.html", mic: true }
 ];
 const APP = Object.fromEntries(APPS.map(a => [a.id, a]));
 const KEY = "practiceRoutine.v1";
@@ -192,11 +197,39 @@ function tick(){
   $("pProg").style.width = Math.min(100, (1 - left / (it.mins * 60)) * 100) + "%";
   if (left <= 0 && !chimed) { chimed = true; chime(); $("bar").classList.add("done"); }
 }
-function start(){
+/* Ask for the mic here, on the Start tap, and wait for the answer before any trainer opens.
+   If the first trainer loads while Safari's "Allow microphone?" prompt is still pending (or the prompt
+   never shows inside the trainer's frame), the trainers can't get the mic for the rest of the routine.
+   Once allowed here, the trainers (same site) get it without asking again. */
+let micOK = false;
+async function ensureMicPermission(){
+  if (micOK || !items.some(i => APP[i.app].mic)) return true;
+  const msg = $("micMsg");
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return true; // nothing to ask; trainers will say so
+  msg.hidden = false; msg.className = "micmsg";
+  msg.innerHTML = "<b>Allow the microphone</b><br>Safari will ask to use the mic. Tap <b>Allow</b> and the routine will start.";
+  $("startBtn").disabled = true;
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    s.getTracks().forEach(t => t.stop()); // only needed the permission; each trainer opens its own
+    micOK = true; msg.hidden = true;
+    return true;
+  } catch (e) {
+    msg.className = "micmsg bad";
+    msg.innerHTML = "<b>The microphone isn't allowed</b><br>Most of these trainers need it to listen and record. " +
+      "Tap <b>Try again</b>. If Safari doesn't ask, tap <b>aA</b> in the address bar, then <b>Website Settings</b>, set <b>Microphone</b> to <b>Allow</b>, and try again." +
+      '<div class="row"><button class="btn primary" id="micRetry">Try again</button><button class="btn" id="micSkip">Start without mic</button></div>';
+    $("micRetry").onclick = () => { msg.hidden = true; start(); };
+    $("micSkip").onclick = () => { msg.hidden = true; micOK = true; start(); };
+    return false;
+  } finally { $("startBtn").disabled = !items.length; }
+}
+async function start(){
   if (!items.length) return;
   // Unlock audio on this tap, for the chime later, then suspend it so it isn't running behind the trainers
   // (an idle context left running here kept nudging the iPad's audio session).
   try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume().then(() => setTimeout(() => { try { if (timer) ac.suspend(); } catch (e) {} }, 300)); } catch (e) {}
+  if (!(await ensureMicPermission())) { try { ac.suspend(); } catch (e) {} return; }
   step = 0; startedAt = Date.now();
   $("builder").hidden = true; $("player").hidden = false;
   show();
