@@ -28,6 +28,7 @@ a.card:hover, a.card:focus-visible{border-color:var(--accent); outline:none}
 a.card:active{transform:scale(.99)}
 .card h2{font-size:18px; margin:0 0 4px; display:flex; align-items:center; gap:8px}
 .card h2::after{content:"›"; margin-left:auto; color:var(--accent); font-size:24px; line-height:1}
+a.card.routine{border-color:var(--accent); background:#eef6f4}
 .card p{margin:0; color:var(--muted); font-size:15px; line-height:1.5}
 </style>
 </head>
@@ -36,6 +37,10 @@ a.card:active{transform:scale(.99)}
   <h1>Trumpet Practice Suite</h1>
   <p class="intro">Short trainers for listening closely while you play.</p>
   <ul>
+    <li><a class="card routine" href="routine.html">
+      <h2>Practice Routine</h2>
+      <p>Build a playlist of the trainers below, with a set number of minutes for each, and work through them in order.</p>
+    </a></li>
     <li><a class="card" href="longtones.html">
       <h2>Long Tones</h2>
       <p>Hold a note through a count-in and an optional metronome, then rate how much of it you were present for, from 0 to 100%.</p>

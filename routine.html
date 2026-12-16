@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f6f3ec">
+<title>Practice Routine</title>
+<style>
+:root{ --bg:#f6f3ec; --card:#ffffff; --ink:#1c1b19; --muted:#6d685f; --line:#e3ddd1; --accent:#0f6b63; --warn:#b4462b; --play:#e0a100; --radius:16px; }
+*{box-sizing:border-box}
+html,body{margin:0; height:100%}
+body{background:var(--bg); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; -webkit-tap-highlight-color:transparent}
+button, select, input{font:inherit; color:inherit}
+[hidden]{display:none !important}
+
+/* builder */
+main{max-width:640px; margin:0 auto; padding:max(20px, env(safe-area-inset-top)) 16px 40px}
+.top{display:flex; align-items:center; gap:10px; margin-bottom:6px}
+h1{font-size:24px; margin:0; flex:1}
+.top a{color:var(--muted); text-decoration:none; font-size:14px}
+.intro{color:var(--muted); margin:0 0 18px; font-size:15px; line-height:1.5}
+ol{list-style:none; margin:0 0 12px; padding:0; display:grid; gap:10px}
+li.item{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:10px 12px; display:flex; align-items:center; gap:8px 10px; flex-wrap:wrap}
+.item .ctl{display:flex; align-items:center; gap:8px; margin-left:auto}
+li.item.dragging{opacity:.4}
+li.item.over{border-color:var(--accent); box-shadow:0 -3px 0 var(--accent)}
+.num{width:26px; height:26px; border-radius:50%; background:var(--accent); color:#fff; display:grid; place-items:center; font-size:14px; font-weight:700; flex:none}
+.handle{cursor:grab; color:var(--muted); font-size:20px; padding:0 2px; user-select:none; touch-action:none}
+.item select{flex:1 1 150px; min-width:0; padding:8px 10px; border:1px solid var(--line); border-radius:10px; background:var(--card); font-size:15px}
+.mins{display:flex; align-items:center; gap:4px; font-size:14px; color:var(--muted)}
+.mins input{width:58px; padding:8px; border:1px solid var(--line); border-radius:10px; background:var(--card); font-size:15px; text-align:center}
+.ib{border:1px solid var(--line); background:var(--card); border-radius:10px; width:36px; height:36px; display:grid; place-items:center; cursor:pointer; flex:none; font-size:16px}
+.ib:disabled{opacity:.3; cursor:default}
+.ib.del{color:var(--warn)}
+.row{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+.btn{border-radius:14px; padding:0 20px; height:52px; font-size:17px; font-weight:700; cursor:pointer; background:var(--card); border:1px solid var(--line)}
+.btn.primary{background:var(--accent); color:#fff; border-color:var(--accent)}
+.btn.next{background:var(--play); border-color:var(--play); color:#1c1b19}
+.total{margin-left:auto; color:var(--muted); font-size:15px; font-variant-numeric:tabular-nums}
+.empty{color:var(--muted); text-align:center; padding:24px; border:1.5px dashed var(--line); border-radius:var(--radius)}
+
+/* player */
+#player{position:fixed; inset:0; display:flex; flex-direction:column; background:var(--bg)}
+.bar{display:flex; align-items:center; gap:10px; padding:8px 12px; padding-top:max(8px, env(safe-area-inset-top)); border-bottom:1px solid var(--line); background:var(--card); flex-wrap:wrap}
+.bar .what{flex:1; min-width:140px}
+.bar .what b{display:block; font-size:16px}
+.bar .what span{font-size:13px; color:var(--muted)}
+.clock{font-size:26px; font-weight:800; font-variant-numeric:tabular-nums; min-width:76px; text-align:right}
+.clock.up{color:var(--warn)}
+.bar .btn{height:44px; font-size:15px; padding:0 14px}
+.progress{height:4px; background:var(--line)}
+.progress div{height:100%; background:var(--accent); width:0}
+.bar.done{background:#fff4d6}
+.bar.done .btn.next{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.07)}}
+iframe{flex:1; border:0; width:100%; background:var(--bg)}
+.finished{flex:1; display:grid; place-items:center; text-align:center; padding:20px}
+.finished h2{font-size:28px; margin:0 0 8px}
+.finished p{color:var(--muted); margin:0 0 20px}
+</style>
+</head>
+<body>
+<main id="builder">
+  <div class="top"><h1>Practice Routine</h1><a href="trumpet-suite.html">Suite</a></div>
+  <p class="intro">Build a playlist from the suite. Each trainer opens in turn with a timer for it. When its time is up you'll hear a chime, and you move on when you're ready.</p>
+  <ol id="list"></ol>
+  <div class="row" style="margin-bottom:22px">
+    <button class="btn" id="addBtn">+ Add trainer</button>
+    <span class="total" id="total"></span>
+  </div>
+  <div class="row"><button class="btn primary" id="startBtn">▶ Start routine</button></div>
+</main>
+
+<div id="player" hidden>
+  <div class="bar" id="bar">
+    <div class="what"><b id="pName"></b><span id="pStep"></span></div>
+    <div class="clock" id="pClock">0:00</div>
+    <button class="btn" id="pPause">❚❚</button>
+    <button class="btn next" id="pNext">Next ▸</button>
+    <button class="btn" id="pStop">✕</button>
+  </div>
+  <div class="progress"><div id="pProg"></div></div>
+  <iframe id="frame" allow="microphone; autoplay; screen-wake-lock"></iframe>
+  <div class="finished" id="finished" hidden><div><h2>Routine done</h2><p id="finText"></p><button class="btn primary" id="finBack">Back to routine</button></div></div>
+</div>
+
+<script>
+(() => {
+"use strict";
+const $ = id => document.getElementById(id);
+const APPS = [
+  { id: "longtones", name: "Long Tones", href: "longtones.html" },
+  { id: "first-notes", name: "First Notes", href: "first-notes.html" },
+  { id: "note-transitions", name: "Note Transitions", href: "note-transitions.html" },
+  { id: "note-placement", name: "Note Placement", href: "note-placement.html" },
+  { id: "bounce", name: "Bounce Articulation Trainer", href: "bounce-trainer-2.html" }
+];
+const APP = Object.fromEntries(APPS.map(a => [a.id, a]));
+const KEY = "practiceRoutine.v1";
+const DEFAULT = [{ app: "longtones", mins: 5 }, { app: "first-notes", mins: 5 }, { app: "note-placement", mins: 5 }];
+let items = (() => { try { const v = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(v)) return v.filter(i => APP[i.app]); } catch (e) {} return DEFAULT.map(i => ({ ...i })); })();
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (e) {} };
+const fmt = s => { const neg = s < 0; s = Math.abs(Math.round(s)); return (neg ? "+" : "") + Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+
+/* ---------- builder ---------- */
+const list = $("list");
+function render(){
+  if (!items.length) list.innerHTML = `<li class="empty">No trainers yet. Add one below.</li>`;
+  else list.innerHTML = items.map((it, i) => `
+    <li class="item" draggable="true" data-i="${i}">
+      <span class="handle" title="Drag to reorder">⠿</span>
+      <span class="num">${i + 1}</span>
+      <select data-f="app">${APPS.map(a => `<option value="${a.id}"${a.id === it.app ? " selected" : ""}>${a.name}</option>`).join("")}</select>
+      <span class="ctl"><label class="mins"><input type="number" data-f="mins" min="1" max="120" step="1" value="${it.mins}">min</label>
+      <button class="ib" data-a="up" aria-label="Move up"${i === 0 ? " disabled" : ""}>↑</button>
+      <button class="ib" data-a="down" aria-label="Move down"${i === items.length - 1 ? " disabled" : ""}>↓</button>
+      <button class="ib del" data-a="del" aria-label="Remove">✕</button></span>
+    </li>`).join("");
+  const t = items.reduce((s, i) => s + i.mins, 0);
+  $("total").textContent = items.length ? "Total " + t + " min" : "";
+  $("startBtn").disabled = !items.length;
+}
+const idx = el => Number(el.closest("li.item").dataset.i);
+function move(from, to){
+  if (to < 0 || to >= items.length || from === to) return;
+  const [x] = items.splice(from, 1); items.splice(to, 0, x); save(); render();
+}
+list.addEventListener("click", e => {
+  const b = e.target.closest("button[data-a]"); if (!b) return;
+  const i = idx(b);
+  if (b.dataset.a === "up") move(i, i - 1);
+  else if (b.dataset.a === "down") move(i, i + 1);
+  else { items.splice(i, 1); save(); render(); }
+});
+list.addEventListener("change", e => {
+  const f = e.target.dataset.f; if (!f) return;
+  const i = idx(e.target);
+  if (f === "app") items[i].app = e.target.value;
+  else items[i].mins = Math.max(1, Math.min(120, Math.round(Number(e.target.value)) || 1));
+  save(); render();
+});
+// drag to reorder (mouse); the arrows work everywhere
+let dragFrom = null;
+list.addEventListener("dragstart", e => { const li = e.target.closest("li.item"); if (!li) return; dragFrom = Number(li.dataset.i); li.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; });
+list.addEventListener("dragend", () => { dragFrom = null; list.querySelectorAll("li").forEach(l => l.classList.remove("dragging", "over")); });
+list.addEventListener("dragover", e => { const li = e.target.closest("li.item"); if (!li || dragFrom == null) return; e.preventDefault(); list.querySelectorAll("li").forEach(l => l.classList.toggle("over", l === li)); });
+list.addEventListener("drop", e => { const li = e.target.closest("li.item"); if (!li || dragFrom == null) return; e.preventDefault(); move(dragFrom, Number(li.dataset.i)); });
+$("addBtn").onclick = () => {
+  const used = new Set(items.map(i => i.app));
+  const next = APPS.find(a => !used.has(a.id)) || APPS[0];
+  items.push({ app: next.id, mins: 5 }); save(); render();
+};
+render();
+
+/* ---------- player ---------- */
+let step = 0, left = 0, paused = false, timer = null, chimed = false, ac = null, startedAt = 0;
+function chime(){
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === "suspended") ac.resume();
+    [880, 1318.5].forEach((hz, k) => {
+      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + k * 0.18;
+      o.type = "sine"; o.frequency.value = hz;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+      o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 1);
+    });
+  } catch (e) {}
+}
+function show(){
+  const it = items[step], a = APP[it.app];
+  $("pName").textContent = a.name;
+  $("pStep").textContent = (step + 1) + " of " + items.length + (step + 1 < items.length ? " · next: " + APP[items[step + 1].app].name : " · last one");
+  $("pNext").textContent = step + 1 < items.length ? "Next ▸" : "Finish ✓";
+  left = it.mins * 60; chimed = false; paused = false; $("pPause").textContent = "❚❚";
+  $("bar").classList.remove("done");
+  $("finished").hidden = true; $("frame").hidden = false;
+  $("frame").src = a.href;
+  tick();
+}
+function tick(){
+  const it = items[step]; if (!it) return;
+  $("pClock").textContent = fmt(left);
+  $("pClock").classList.toggle("up", left <= 0);
+  $("pProg").style.width = Math.min(100, (1 - left / (it.mins * 60)) * 100) + "%";
+  if (left <= 0 && !chimed) { chimed = true; chime(); $("bar").classList.add("done"); }
+}
+function start(){
+  if (!items.length) return;
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) {} // unlock audio on this tap, for the chime later
+  step = 0; startedAt = Date.now();
+  $("builder").hidden = true; $("player").hidden = false;
+  show();
+  clearInterval(timer);
+  timer = setInterval(() => { if (!paused) { left -= 1; tick(); } }, 1000);
+}
+function stop(){
+  clearInterval(timer); timer = null;
+  $("frame").src = "about:blank";
+  $("player").hidden = true; $("builder").hidden = false;
+}
+function next(){
+  if (step + 1 < items.length) { step++; show(); return; }
+  clearInterval(timer); timer = null;
+  $("frame").src = "about:blank"; $("frame").hidden = true; $("finished").hidden = false;
+  $("bar").classList.remove("done");
+  $("pName").textContent = "Done"; $("pStep").textContent = ""; $("pClock").textContent = ""; $("pProg").style.width = "100%";
+  const mins = Math.round((Date.now() - startedAt) / 60000);
+  $("finText").textContent = items.length + " trainers · " + mins + " min";
+}
+$("startBtn").onclick = start;
+$("pNext").onclick = next;
+$("pStop").onclick = () => { if (confirm("Stop the routine?")) stop(); };
+$("pPause").onclick = () => { paused = !paused; $("pPause").textContent = paused ? "▶" : "❚❚"; };
+$("finBack").onclick = stop;
+})();
+</script>
+</body>
+</html>
