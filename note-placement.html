@@ -84,6 +84,7 @@ input[type=checkbox]{width:22px; height:22px; accent-color:var(--accent)}
 .toast.show{opacity:1}
 @media (max-width:420px){ .chip{height:48px; font-size:18px} .chip.target{font-size:21px} }
 </style>
+<script src="shared/audio-session.js"></script>
 </head>
 <body>
 <header>
@@ -133,7 +134,7 @@ input[type=checkbox]{width:22px; height:22px; accent-color:var(--accent)}
     <div class="row" style="display:block"><label class="lab">Targets can fall on<span class="hint">The very first slot is never a target</span></label><div class="toggles" id="typeToggles"></div></div>
     <div class="row"><label class="lab" for="sClickVol">Click volume</label><input type="range" id="sClickVol" min="0" max="1" step="0.05"></div>
     <div class="row"><label class="lab" for="sPlayVol">Playback volume</label><input type="range" id="sPlayVol" min="0" max="1" step="0.05"></div>
-    <div class="row"><label class="lab" for="sAutoLevel">Auto level<span class="hint">Lets the browser turn the mic down for loud playing</span></label><input type="checkbox" id="sAutoLevel"></div>
+    <div class="row"><label class="lab" for="sAutoLevel">Auto level<span class="hint">Lets the browser turn the mic down for loud playing. On iPad this can make the app's sounds quieter: turn it off if they sound faint</span></label><input type="checkbox" id="sAutoLevel"></div>
   </details>
 </main>
 <div class="toast" id="toast"></div>

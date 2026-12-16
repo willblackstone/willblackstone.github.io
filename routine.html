@@ -54,11 +54,15 @@ li.item.over{border-color:var(--accent); box-shadow:0 -3px 0 var(--accent)}
 .bar.done{background:#fff4d6}
 .bar.done .btn.next{animation:pulse 1s ease-in-out infinite}
 @keyframes pulse{50%{transform:scale(1.07)}}
+#player:fullscreen{width:100%; height:100%}
+#player:-webkit-full-screen{width:100%; height:100%}
+#player.pfs{z-index:100; height:100vh; height:100dvh}
 iframe{flex:1; border:0; width:100%; background:var(--bg)}
 .finished{flex:1; display:grid; place-items:center; text-align:center; padding:20px}
 .finished h2{font-size:28px; margin:0 0 8px}
 .finished p{color:var(--muted); margin:0 0 20px}
 </style>
+<script src="shared/audio-session.js"></script>
 </head>
 <body>
 <main id="builder">
@@ -77,11 +81,12 @@ iframe{flex:1; border:0; width:100%; background:var(--bg)}
     <div class="what"><b id="pName"></b><span id="pStep"></span></div>
     <div class="clock" id="pClock">0:00</div>
     <button class="btn" id="pPause">❚❚</button>
+    <button class="btn" id="pFs" aria-label="Full screen" title="Full screen">⛶</button>
     <button class="btn next" id="pNext">Next ▸</button>
     <button class="btn" id="pStop">✕</button>
   </div>
   <div class="progress"><div id="pProg"></div></div>
-  <iframe id="frame" allow="microphone; autoplay; screen-wake-lock"></iframe>
+  <iframe id="frame" allow="microphone; autoplay; screen-wake-lock; fullscreen" allowfullscreen></iframe>
   <div class="finished" id="finished" hidden><div><h2>Routine done</h2><p id="finText"></p><button class="btn primary" id="finBack">Back to routine</button></div></div>
 </div>
 
@@ -155,10 +160,12 @@ render();
 
 /* ---------- player ---------- */
 let step = 0, left = 0, paused = false, timer = null, chimed = false, ac = null, startedAt = 0;
+let acIdle = null;
 function chime(){
   try {
     ac = ac || new (window.AudioContext || window.webkitAudioContext)();
     if (ac.state === "suspended") ac.resume();
+    clearTimeout(acIdle); acIdle = setTimeout(() => { try { ac.suspend(); } catch (e) {} }, 1500);
     [880, 1318.5].forEach((hz, k) => {
       const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + k * 0.18;
       o.type = "sine"; o.frequency.value = hz;
@@ -187,7 +194,9 @@ function tick(){
 }
 function start(){
   if (!items.length) return;
-  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) {} // unlock audio on this tap, for the chime later
+  // Unlock audio on this tap, for the chime later, then suspend it so it isn't running behind the trainers
+  // (an idle context left running here kept nudging the iPad's audio session).
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume().then(() => setTimeout(() => { try { if (timer) ac.suspend(); } catch (e) {} }, 300)); } catch (e) {}
   step = 0; startedAt = Date.now();
   $("builder").hidden = true; $("player").hidden = false;
   show();
@@ -195,7 +204,7 @@ function start(){
   timer = setInterval(() => { if (!paused) { left -= 1; tick(); } }, 1000);
 }
 function stop(){
-  clearInterval(timer); timer = null;
+  clearInterval(timer); timer = null; exitFs();
   $("frame").src = "about:blank";
   $("player").hidden = true; $("builder").hidden = false;
 }
@@ -208,6 +217,25 @@ function next(){
   const mins = Math.round((Date.now() - startedAt) / 60000);
   $("finText").textContent = items.length + " trainers · " + mins + " min";
 }
+/* full screen: the whole player (timer bar + trainer) so it stays full screen from one trainer to the next */
+const playerEl = $("player"), fsBtn = $("pFs");
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+const isFs = () => fsEl() === playerEl || playerEl.classList.contains("pfs");
+function syncFs(){ const on = isFs(); fsBtn.textContent = on ? "✕ ⛶" : "⛶"; fsBtn.setAttribute("aria-label", on ? "Exit full screen" : "Full screen"); fsBtn.title = on ? "Exit full screen" : "Full screen"; }
+function exitFs(){
+  playerEl.classList.remove("pfs");
+  if (fsEl()) { const ex = document.exitFullscreen || document.webkitExitFullscreen; try { const p = ex.call(document); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+  syncFs();
+}
+fsBtn.onclick = () => {
+  fsBtn.blur();
+  if (isFs()) { exitFs(); return; }
+  const req = playerEl.requestFullscreen || playerEl.webkitRequestFullscreen;
+  const fallback = () => { playerEl.classList.add("pfs"); syncFs(); }; // e.g. iPhone: fills the window instead
+  if (!req) { fallback(); return; }
+  try { const p = req.call(playerEl); if (p && p.catch) p.catch(fallback); } catch (e) { fallback(); }
+};
+document.addEventListener("fullscreenchange", syncFs); document.addEventListener("webkitfullscreenchange", syncFs);
 $("startBtn").onclick = start;
 $("pNext").onclick = next;
 $("pStop").onclick = () => { if (confirm("Stop the routine?")) stop(); };

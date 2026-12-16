@@ -159,6 +159,7 @@ input[type=range]{width:150px; accent-color:var(--accent)}
   .marking{font-size:48px}
 }
 </style>
+<script src="shared/audio-session.js"></script>
 </head>
 <body>
 <header>
@@ -280,7 +281,7 @@ input[type=range]{width:150px; accent-color:var(--accent)}
       <div class="row"><label class="lab" for="sRec">Record &amp; replay<span class="hint">Records from one beat before your entry to the end of the note, so you can listen back</span></label><label class="switch"><input type="checkbox" id="sRec"><span></span></label></div>
       <div class="row"><label class="lab" for="sReview">Review after each note<span class="hint">Records each note, then waits while you listen back (slowed down if you like), rate how much of the start you were listening to and tag what you heard. Off = no interruptions.</span></label><label class="switch"><input type="checkbox" id="sReview"><span></span></label></div>
       <div class="row"><label class="lab" for="sAutoReplay">Auto-replay<span class="hint">Plays each recording back as soon as the note ends</span></label><label class="switch"><input type="checkbox" id="sAutoReplay"><span></span></label></div>
-      <div class="row"><label class="lab" for="sAutoLevel">Auto level<span class="hint">Lets the browser turn the mic down for loud playing so recordings don't clip. If they still distort, lower the input level in your computer's sound settings</span></label><label class="switch"><input type="checkbox" id="sAutoLevel"><span></span></label></div>
+      <div class="row"><label class="lab" for="sAutoLevel">Auto level<span class="hint">Lets the browser turn the mic down for loud playing so recordings don't clip. If they still distort, lower the input level in your computer's sound settings. On iPad this can make the app's sounds quieter: turn it off if the click and reference sound faint</span></label><label class="switch"><input type="checkbox" id="sAutoLevel"><span></span></label></div>
     </div>
 
     <div class="group">
