@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f6f3ec">
+<title>Count-in Recorder</title>
+<script src="shared/audio-session.js"></script>
+<style>
+:root{
+  --bg:#f6f3ec; --card:#ffffff; --ink:#1c1b19; --muted:#6d685f; --line:#e3ddd1;
+  --accent:#0f6b63; --accent-soft:#d8ece9; --warn:#b4462b; --play:#e0a100; --radius:16px;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:var(--bg); color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  -webkit-tap-highlight-color:transparent;
+}
+button{font:inherit;color:inherit}
+header{display:flex; align-items:center; gap:12px; padding:12px 16px; padding-top:max(12px, env(safe-area-inset-top))}
+header h1{font-size:18px; margin:0; font-weight:700}
+header a{color:var(--muted); text-decoration:none; font-size:14px}
+header .spacer{flex:1}
+main{max-width:760px; margin:0 auto; padding:0 16px 40px; display:flex; flex-direction:column; gap:14px}
+.card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius)}
+.beat-card{padding:10px 12px 16px; text-align:center; transition:background .05s, border-color .05s}
+.beat-card .phase{font-size:clamp(18px, 4.5vw, 28px); font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); min-height:1.3em}
+.beat-card .big{font-size:clamp(130px, 42vw, 320px); font-weight:800; line-height:1; font-variant-numeric:tabular-nums; color:#b5afa3}
+.beat-card.idle .big{font-size:clamp(56px, 14vw, 90px); padding:6px 0}
+.beat-card .sub{color:var(--muted); font-size:15px; min-height:20px; margin:0}
+.beat-card.count .big{color:var(--accent)}
+.beat-card.rec{border-color:var(--warn)}
+.beat-card.rec .big, .beat-card.rec .phase{color:var(--warn)}
+.beat-card.down{background:#fbf1ee}
+.beat-card.count.down{background:var(--accent-soft)}
+.controls{display:flex; gap:10px; justify-content:center; flex-wrap:wrap}
+.btn{border-radius:14px; padding:0 22px; height:58px; font-size:19px; font-weight:700; cursor:pointer; background:var(--card); border:1px solid var(--line)}
+.btn.primary{background:var(--accent); color:#fff; border-color:var(--accent); min-width:150px}
+.btn.rec{background:var(--warn); border-color:var(--warn); color:#fff; min-width:150px}
+.btn.small{height:44px; font-size:16px; padding:0 14px}
+.btn[hidden]{display:none}
+.hint-line{text-align:center; color:var(--muted); font-size:14px; margin:0}
+.review{padding:12px; display:flex; flex-direction:column; gap:12px}
+.review[hidden]{display:none}
+#wave{width:100%; height:170px; display:block; border-radius:10px; background:#faf8f3}
+.pb{display:flex; gap:8px; flex-wrap:wrap; justify-content:center; align-items:center}
+.seg-ctl{display:inline-flex; border:1px solid var(--line); border-radius:12px; overflow:hidden}
+.seg-ctl button{border:none; background:var(--card); padding:0 12px; height:44px; cursor:pointer; font-weight:600}
+.seg-ctl button.on{background:var(--accent); color:#fff}
+.tog{border:1.5px solid var(--line); background:var(--card); border-radius:999px; padding:8px 14px; font-size:15px; cursor:pointer}
+.tog.on{background:var(--accent); border-color:var(--accent); color:#fff}
+.note{font-size:13px; color:var(--muted); text-align:center; margin:0}
+details.settings{padding:4px 16px 12px}
+details.settings summary{cursor:pointer; font-weight:700; padding:10px 0}
+.row{display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--line); flex-wrap:wrap}
+.row:last-child{border-bottom:none}
+.row label.lab{flex:1; font-size:15px; min-width:160px}
+.row .hint{display:block; font-size:12px; color:var(--muted); margin-top:2px}
+select, input[type=number]{font:inherit; font-size:15px; padding:8px 10px; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--ink)}
+input[type=number]{width:80px}
+input[type=range]{width:150px; accent-color:var(--accent)}
+input[type=checkbox]{width:22px; height:22px; accent-color:var(--accent)}
+.toast{position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:12px 18px; border-radius:12px; font-size:15px; opacity:0; transition:.25s; pointer-events:none; max-width:90vw; text-align:center}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <h1>Count-in Recorder</h1>
+  <div class="spacer"></div>
+  <a href="trumpet-suite.html">Suite</a>
+</header>
+<main>
+  <div class="card beat-card" id="beatCard">
+    <div class="phase" id="phase">Ready</div>
+    <div class="big" id="big">–</div>
+    <p class="sub" id="sub"></p>
+  </div>
+  <div class="controls">
+    <button class="btn rec" id="recBtn">● Record</button>
+    <button class="btn" id="stopBtn" hidden>■ Stop</button>
+  </div>
+  <p class="hint-line">Use headphones, so the click stays out of the recording.</p>
+
+  <div class="card review" id="review" hidden>
+    <canvas id="wave"></canvas>
+    <div class="pb" id="pb">
+      <button class="btn small" id="playO">▶ Original</button>
+      <button class="btn small" id="playR">▶ Rhythm only</button>
+      <button class="tog on" id="clickAlong">Click along</button>
+    </div>
+    <p class="note" id="alignNote"></p>
+    <div class="controls">
+      <button class="btn small" id="againBtn">↻ Re-record</button>
+      <button class="btn small" id="dlBtn">⬇ Download WAV</button>
+    </div>
+  </div>
+
+  <details class="card settings">
+    <summary>Settings</summary>
+    <div class="row"><label class="lab" for="sBpm">Tempo (BPM)<span class="hint" id="bpmHint"></span></label>
+      <input type="range" id="sBpmR" min="30" max="240" step="1"><input type="number" id="sBpm" min="30" max="240" step="1"></div>
+    <div class="row"><label class="lab" for="sSig">Time signature</label>
+      <select id="sSig"><option>2/4</option><option>3/4</option><option>4/4</option><option>5/4</option><option>6/8</option></select></div>
+    <div class="row"><label class="lab" for="sBars">Bars to record</label><input type="number" id="sBars" min="1" max="32" step="1"></div>
+    <div class="row"><label class="lab" for="sCount">Count-in</label>
+      <select id="sCount"><option value="1">1 bar</option><option value="2">2 bars</option></select></div>
+    <div class="row"><label class="lab" for="sClickRec">Click while recording<span class="hint">Off: only the count-in clicks</span></label><input type="checkbox" id="sClickRec"></div>
+    <div class="row"><label class="lab" for="sClickVol">Click volume</label><input type="range" id="sClickVol" min="0" max="1" step="0.05"></div>
+    <div class="row"><label class="lab" for="sPlayVol">Playback volume</label><input type="range" id="sPlayVol" min="0" max="1" step="0.05"></div>
+    <div class="row"><label class="lab" for="sOffset">Latency offset (ms)<span class="hint" id="latHint">Added to the latency the browser reports. Positive moves the recording earlier against the beat.</span></label>
+      <input type="number" id="sOffset" min="-300" max="500" step="1"><button class="btn small" id="calBtn">Calibrate</button></div>
+  </details>
+</main>
+<div class="toast" id="toast"></div>
+<script src="shared/trainer-review.js"></script>
+<script src="shared/rhythm-only.js"></script>
+<script>
+(() => {
+"use strict";
+const $ = id => document.getElementById(id);
+const DEFAULTS = { bpm: 80, sig: "4/4", bars: 4, countIn: 1, clickRec: true, clickVol: 0.8, playVol: 0.67, offsetMs: 0 };
+const STORE_KEY = "countIn.v1";
+let S = (() => { try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(STORE_KEY)) || {}); } catch (e) { return { ...DEFAULTS }; } })();
+const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) {} };
+function toast(m){ const t = $("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("show"), 4000); }
+
+// Clicks per bar and seconds per click. In 6/8 the BPM is the dotted crotchet and every quaver clicks.
+function meter(){
+  const [n, d] = S.sig.split("/").map(Number);
+  const compound = d === 8 && n % 3 === 0;
+  const iv = compound ? 60 / S.bpm / 3 : 60 / S.bpm * 4 / d;
+  return { beats: n, iv, kind: i => i === 0 ? "down" : (compound && i % 3 === 0 ? "mid" : "beat") };
+}
+
+/* ---------- audio ---------- */
+let ac = null, master = null, micStream = null, pcm = null;
+function ensureAudio(){
+  if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive" }); master = ac.createGain(); master.connect(ac.destination); }
+  if (ac.state === "suspended") ac.resume();
+}
+async function ensureMic(){
+  if (micStream && pcm) return true;
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    if (ac.state === "suspended") await ac.resume();
+    pcm = await TrainerReview.pcmRecorder(ac, micStream);
+    return true;
+  } catch (e) { toast("Couldn't get microphone access, so there's nothing to record with."); return false; }
+}
+function click(t, kind){
+  const vol = S.clickVol; if (vol <= 0) return null;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = "triangle"; o.frequency.value = kind === "down" ? 1760 : kind === "mid" ? 1320 : 1000;
+  const pk = (kind === "down" ? 1 : kind === "mid" ? 0.75 : 0.55) * vol;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(pk, t + 0.001); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.06);
+  return o;
+}
+const browserLatency = () => ac ? TrainerReview.latency(ac, micStream) : 0;
+
+/* ---------- look-ahead scheduler ----------
+   events: [{ t (AudioContext time), click: kind|null, ... }]. Clicks are queued 120 ms ahead on the
+   audio clock; the 25 ms timer only decides when to queue them, so its jitter never reaches the sound. */
+let run = null;
+function startRun(events, endAt, onEnd){
+  stopRun();
+  const r = run = { events, i: 0, nodes: [], endAt, onEnd };
+  r.timer = setInterval(() => {
+    const ahead = ac.currentTime + 0.12;
+    while (r.i < events.length && events[r.i].t < ahead) { const ev = events[r.i++]; if (ev.click) { const n = click(ev.t, ev.click); if (n) r.nodes.push(n); } }
+    if (ac.currentTime >= r.endAt) { const f = r.onEnd; stopRun(true); if (f) f(); }
+  }, 25);
+  requestAnimationFrame(draw);
+}
+function stopRun(keepSound){
+  if (!run) return;
+  clearInterval(run.timer);
+  if (!keepSound) run.nodes.forEach(n => { try { n.stop(); } catch (e) {} });
+  run = null;
+}
+// The event the player is hearing now (the clock runs ahead of the speakers by the output latency).
+function current(){
+  if (!run) return null;
+  const now = ac.currentTime - (ac.outputLatency || 0);
+  let cur = null;
+  for (const ev of run.events) { if (ev.t <= now) cur = ev; else break; }
+  return cur;
+}
+
+/* ---------- display ---------- */
+const card = $("beatCard");
+function show(phase, big, sub, cls){
+  $("phase").textContent = phase; $("big").textContent = big; $("sub").textContent = sub || "";
+  card.className = "card beat-card " + (cls || "idle");
+}
+let mode = "idle"; // idle | rec | cal | play
+function draw(){
+  if (mode === "rec" || mode === "cal") {
+    const ev = current();
+    if (ev) {
+      const down = ev.beat === 0 ? " down" : "";
+      if (mode === "cal") show(ev.lead ? "Listen" : "Clap", String(ev.beat + 1), ev.lead ? "Clap along from the next bar" : "Clap exactly on each click", "count" + down);
+      else if (ev.count) show("Count-in" + (S.countIn > 1 ? " · bar " + (ev.bar + 1) + " of " + S.countIn : ""), String(ev.beat + 1), "Recording starts on the next 1", "count" + down);
+      else show("● Rec · bar " + (ev.bar + 1) + " of " + S.bars, String(ev.beat + 1), "", "rec" + down);
+    }
+  }
+  if (mode === "play") drawWave();
+  if (run) requestAnimationFrame(draw);
+}
+function setMode(m){
+  mode = m;
+  const busy = m === "rec" || m === "cal";
+  $("recBtn").hidden = busy; $("stopBtn").hidden = !busy;
+  $("recBtn").disabled = m === "play";
+  $("calBtn").disabled = busy;
+  $("playO").textContent = m === "play" && playing === "o" ? "■ Stop" : "▶ Original";
+  $("playR").textContent = m === "play" && playing === "r" ? "■ Stop" : "▶ Rhythm only";
+}
+
+/* ---------- recording ---------- */
+let rec = null; // { data, sr, beats, iv, bars, sig, bpm, measured }
+let pending = null;
+async function record(){
+  ensureAudio();
+  if (!(await ensureMic())) return;
+  stopPlay(); $("review").hidden = true;
+  const m = meter(), nCount = S.countIn * m.beats, nRec = S.bars * m.beats;
+  const t0 = ac.currentTime + 0.3, events = [];
+  for (let k = 0; k < nCount + nRec; k++) {
+    const count = k < nCount, beat = k % m.beats;
+    events.push({ t: t0 + k * m.iv, beat, bar: Math.floor((count ? k : k - nCount) / m.beats), count, click: count || S.clickRec ? m.kind(beat) : null });
+  }
+  const tBar1 = t0 + nCount * m.iv, tEnd = tBar1 + nRec * m.iv;
+  const countClicks = events.filter(e => e.count).map(e => e.t);
+  const snap = { beats: m.beats, iv: m.iv, bars: S.bars, sig: S.sig, bpm: S.bpm };
+  pcm.start();
+  pending = { cancel: false };
+  const job = pending;
+  setMode("rec");
+  // stop once the last bar has come back through the mic (plus latency and a little spare)
+  startRun(events, tEnd + browserLatency() + Math.max(0, S.offsetMs) / 1000 + 0.35, async () => {
+    const take = await pcm.stop();
+    if (job.cancel) return;
+    setMode("idle");
+    if (!take || !take.data.length) { show("Ready", "–", "Nothing was recorded. Check the microphone."); return; }
+    const md = TrainerReview.measureClickDelay(take, countClicks);
+    const measured = !!(md && md.n >= Math.min(2, countClicks.length));
+    const lat = (measured ? md.delay : browserLatency()) + S.offsetMs / 1000;
+    // trim: the take starts exactly on beat 1 of bar 1, as the player heard it
+    const len = Math.round(nRec * m.iv * take.sr), i0 = Math.round((tBar1 + lat) * take.sr) - take.f0;
+    const data = new Float32Array(len);
+    for (let i = 0; i < len; i++) { const j = i0 + i; if (j >= 0 && j < take.data.length) data[i] = take.data[j]; }
+    rec = { data, sr: take.sr, measured, lat, ...snap };
+    $("alignNote").textContent = (measured
+      ? "Lined up from the clicks the mic picked up (" + Math.round(lat * 1000) + " ms). The click is in the recording, so it will show in Rhythm only: headphones keep it out."
+      : "Lined up using " + Math.round(lat * 1000) + " ms latency (browser estimate" + (S.offsetMs ? (S.offsetMs > 0 ? " + " : " − ") + Math.abs(S.offsetMs) + " ms offset" : "") + "). Calibrate in Settings if the grid looks off.");
+    show("Done", "✓", S.bars + " bar" + (S.bars > 1 ? "s" : "") + " at " + snap.bpm + " BPM in " + snap.sig);
+    $("review").hidden = false;
+    requestAnimationFrame(drawWave);
+    $("review").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
+}
+function cancelRecording(){
+  if (pending) pending.cancel = true;
+  stopRun();
+  if (pcm && pcm.on) pcm.stop();
+  setMode("idle"); show("Stopped", "–", "");
+}
+
+/* ---------- playback ---------- */
+let playing = null, playSrc = null, playT = 0;
+function stopPlay(){
+  if (playSrc) { playSrc.onended = null; try { playSrc.stop(); } catch (e) {} playSrc = null; }
+  if (mode === "play") stopRun();
+  playing = null;
+  if (mode === "play") setMode("idle");
+  drawWave();
+}
+function play(which){
+  if (!rec) return;
+  const again = playing === which;
+  stopPlay(); if (again) return;
+  ensureAudio();
+  const pg = ac.createGain(); pg.gain.value = S.playVol * 3; pg.connect(master);
+  const blend = which === "r" ? RhythmOnly.settings.blend : 0;
+  const s = RhythmOnly.source(ac, rec.data, pg, { sampleRate: rec.sr, blend });
+  playT = ac.currentTime + 0.08;
+  const n = rec.bars * rec.beats, events = [];
+  const kind = (() => { const [a, d] = rec.sig.split("/").map(Number); return i => i === 0 ? "down" : (d === 8 && a % 3 === 0 && i % 3 === 0 ? "mid" : "beat"); })();
+  for (let k = 0; k < n; k++) events.push({ t: playT + k * rec.iv, beat: k % rec.beats, click: clickAlong ? kind(k % rec.beats) : null });
+  playing = which; setMode("play");
+  startRun(events, playT + rec.data.length / rec.sr + 0.05, null);
+  s.start(playT); playSrc = s;
+  s.onended = () => { playSrc = null; playing = null; stopRun(true); setMode("idle"); drawWave(); };
+}
+let clickAlong = true;
+
+/* ---------- waveform with the bar grid ---------- */
+const cv = $("wave");
+function drawWave(){
+  if (!rec) return;
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W) return;
+  if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const d = rec.data, per = d.length / W, mid = (H + 16) / 2;
+  let peak = 1e-4; for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > peak) peak = v; }
+  g.fillStyle = "#cfe5e1"; g.beginPath(); g.moveTo(0, mid);
+  const env = [];
+  for (let x = 0; x < W; x++) { let m = 0; for (let i = Math.floor(x * per); i < Math.floor((x + 1) * per); i++) { const v = Math.abs(d[i]); if (v > m) m = v; } env.push(m / peak); }
+  env.forEach((v, x) => g.lineTo(x, mid - v * (H - 26) * 0.5));
+  for (let x = W - 1; x >= 0; x--) g.lineTo(x, mid + env[x] * (H - 26) * 0.5);
+  g.closePath(); g.fill();
+  const n = rec.bars * rec.beats, X = k => k / n * W;
+  g.font = "12px -apple-system,Helvetica,Arial,sans-serif"; g.fillStyle = "#6d685f";
+  for (let k = 0; k < n; k++) {
+    const bar = k % rec.beats === 0;
+    g.strokeStyle = bar ? "rgba(0,0,0,.4)" : "rgba(0,0,0,.12)"; g.lineWidth = bar ? 1.5 : 1;
+    g.beginPath(); g.moveTo(X(k) + (k ? 0 : 0.75), 16); g.lineTo(X(k) + (k ? 0 : 0.75), H); g.stroke();
+    if (bar) g.fillText(String(k / rec.beats + 1), X(k) + 4, 12);
+  }
+  if (playing) {
+    const x = (ac.currentTime - (ac.outputLatency || 0) - playT) / (d.length / rec.sr) * W;
+    if (x >= 0 && x <= W) { g.strokeStyle = "#e0a100"; g.lineWidth = 2.5; g.beginPath(); g.moveTo(x, 16); g.lineTo(x, H); g.stroke(); }
+  }
+}
+window.addEventListener("resize", drawWave);
+
+/* ---------- WAV download ---------- */
+function wav(data, sr){
+  const n = data.length, b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true);
+  v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) { const s = Math.max(-1, Math.min(1, data[i])); v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
+  return new Blob([b], { type: "audio/wav" });
+}
+function download(){
+  if (!rec) return;
+  const p = n => String(n).padStart(2, "0"), d = new Date();
+  const name = `count-in-${rec.bpm}bpm-${rec.sig.replace("/", "-")}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.wav`;
+  const a = document.createElement("a"); a.href = URL.createObjectURL(wav(rec.data, rec.sr)); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+/* ---------- latency calibration ----------
+   4 clicks to listen, then 8 to clap on. The median gap between each click and the clap the mic
+   hears is the total delay; the offset is whatever the browser's figure leaves out. */
+async function calibrate(){
+  ensureAudio();
+  if (!(await ensureMic())) return;
+  stopPlay();
+  const iv = 0.6, lead = 4, claps = 8, t0 = ac.currentTime + 0.3, events = [];
+  for (let k = 0; k < lead + claps; k++) events.push({ t: t0 + k * iv, beat: k % 4, lead: k < lead, click: k % 4 === 0 ? "down" : "beat" });
+  pcm.start();
+  pending = { cancel: false }; const job = pending;
+  setMode("cal");
+  startRun(events, t0 + (lead + claps) * iv + 0.5, async () => {
+    const take = await pcm.stop();
+    if (job.cancel) return;
+    setMode("idle");
+    const res = take && measureClaps(take, events.slice(lead).map(e => e.t));
+    if (!res) { show("Calibrate", "?", "Couldn't hear enough claps. Try again a bit louder."); return; }
+    const md = TrainerReview.measureClickDelay(take, events.slice(0, lead).map(e => e.t));
+    const base = md && md.n >= 2 ? md.delay : browserLatency();
+    S.offsetMs = Math.max(-300, Math.min(500, Math.round((res.delay - base) * 1000))); save(); $("sOffset").value = S.offsetMs;
+    show("Calibrated", (S.offsetMs > 0 ? "+" : "") + S.offsetMs, "ms offset · total delay " + Math.round(res.delay * 1000) + " ms from " + res.n + " claps");
+  });
+}
+function measureClaps(take, times){
+  const { data, f0, sr } = take, sm = Math.max(1, Math.round(sr * 0.001)), out = [];
+  for (const t of times) {
+    const a = Math.round((t - 0.15) * sr) - f0, b = Math.round((t + 0.45) * sr) - f0;
+    if (a < 0 || b >= data.length) continue;
+    const e = new Float32Array(b - a); let s = 0;
+    for (let i = 0; i < e.length; i++) { s += Math.abs(data[a + i]); if (i >= sm) s -= Math.abs(data[a + i - sm]); e[i] = s / sm; }
+    let pk = 0; for (const v of e) if (v > pk) pk = v;
+    const sorted = Array.from(e).sort((x, y) => x - y), floor = sorted[Math.floor(sorted.length * 0.2)] + 1e-6;
+    if (pk < floor * 8) continue;
+    let i = 0; while (i < e.length && e[i] < pk * 0.3) i++;
+    out.push((a + i + f0) / sr - t);
+  }
+  if (out.length < 4) return null;
+  out.sort((x, y) => x - y);
+  return { delay: out[Math.floor(out.length / 2)], n: out.length };
+}
+
+/* ---------- settings ---------- */
+function bpmHint(){ $("bpmHint").textContent = S.sig === "6/8" ? "In 6/8 this is the dotted crotchet; every quaver clicks" : "Crotchet beats per minute"; }
+function bindNum(id, key, min, max, after){
+  const el = $(id); el.value = S[key];
+  el.addEventListener("change", () => { let v = Math.round(Number(el.value)); if (!isFinite(v)) v = DEFAULTS[key]; v = Math.max(min, Math.min(max, v)); S[key] = v; el.value = v; save(); if (after) after(); });
+}
+bindNum("sBpm", "bpm", 30, 240, () => { $("sBpmR").value = S.bpm; });
+$("sBpmR").value = S.bpm;
+$("sBpmR").addEventListener("input", () => { S.bpm = Number($("sBpmR").value); $("sBpm").value = S.bpm; save(); });
+bindNum("sBars", "bars", 1, 32);
+bindNum("sOffset", "offsetMs", -300, 500);
+$("sSig").value = S.sig; $("sSig").addEventListener("change", () => { S.sig = $("sSig").value; save(); bpmHint(); });
+$("sCount").value = String(S.countIn); $("sCount").addEventListener("change", () => { S.countIn = Number($("sCount").value); save(); });
+$("sClickRec").checked = S.clickRec; $("sClickRec").addEventListener("change", () => { S.clickRec = $("sClickRec").checked; save(); });
+["sClickVol:clickVol", "sPlayVol:playVol"].forEach(p => { const [id, k] = p.split(":"); $(id).value = S[k]; $(id).addEventListener("input", () => { S[k] = Number($(id).value); save(); }); });
+bpmHint();
+
+$("recBtn").addEventListener("click", record);
+$("againBtn").addEventListener("click", record);
+$("stopBtn").addEventListener("click", cancelRecording);
+$("playO").addEventListener("click", () => play("o"));
+$("playR").addEventListener("click", () => play("r"));
+$("clickAlong").addEventListener("click", () => { clickAlong = !clickAlong; $("clickAlong").classList.toggle("on", clickAlong); if (playing) { const w = playing; stopPlay(); play(w); } });
+$("dlBtn").addEventListener("click", download);
+$("calBtn").addEventListener("click", calibrate);
+RhythmOnly.mountControls($("pb"), { mode: false, onChange: () => { if (playing === "r") { stopPlay(); play("r"); } } });
+document.addEventListener("keydown", e => {
+  if (e.code === "Space" && !/INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName)) { e.preventDefault(); mode === "rec" || mode === "cal" ? cancelRecording() : record(); }
+});
+setMode("idle");
+show("Ready", "–", S.bpm + " BPM · " + S.sig + " · " + S.bars + " bars");
+})();
+</script>
+</body>
+</html>

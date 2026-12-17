@@ -141,6 +141,7 @@ input[type=checkbox]{width:22px; height:22px; accent-color:var(--accent)}
 
 <script src="vendor/vexflow-4.2.3.min.js"></script>
 <script src="shared/trainer-review.js"></script>
+<script src="shared/rhythm-only.js"></script>
 <script>
 (() => {
 "use strict";
@@ -465,10 +466,10 @@ function rvPlayLoop(){
   rvStop(); if (!rv) return; ensureAudio();
   const k = String(rvSpeed);
   if (!rv.stretched[k]) rv.stretched[k] = rvSpeed === 1 ? rv.seg : TrainerReview.wsola(rv.seg, rvSpeed, rv.sr);
-  const x = rv.stretched[k], b = ac.createBuffer(1, x.length, rv.sr); b.getChannelData(0).set(x);
+  const x = rv.stretched[k];
   const go = () => {
-    const s = ac.createBufferSource(); s.buffer = b;
-    const pg = ac.createGain(); pg.gain.value = S.playVol * 3; s.connect(pg); pg.connect(master);
+    const pg = ac.createGain(); pg.gain.value = S.playVol * 3; pg.connect(master);
+    const s = RhythmOnly.source(ac, x, pg, { sampleRate: rv.sr });
     rvSrc = s; rvStart = ac.currentTime + 0.03; s.start(rvStart);
     // the mic didn't pick the clicks up (headphones): put them back into the playback
     if (!rv.measured) rvClicks = rv.clicks.filter(c => c.x >= 0).map(c => click(rvStart + c.x / rvSpeed, c.kind)).filter(Boolean);
@@ -519,6 +520,7 @@ function rvDraw(){
   }
 }
 $("rvPlay").onclick = () => { if (rvPlaying) rvStop(); else rvPlayLoop(); };
+RhythmOnly.mountControls(document.querySelector("#review .pb"), { onChange: () => { if (rvPlaying) rvPlayLoop(); } });
 $("rvLoop").onclick = () => { rvLoopOn = !rvLoopOn; $("rvLoop").classList.toggle("on", rvLoopOn); };
 $("rvSpeed").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
