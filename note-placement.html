@@ -130,6 +130,7 @@ input[type=checkbox]{width:22px; height:22px; accent-color:var(--accent)}
       <select id="sLead"><option value="0">None</option><option value="2">2 beats</option><option value="4">1 bar (4 beats)</option></select></div>
     <div class="row"><label class="lab" for="sLeadSub">Count-in style</label>
       <select id="sLeadSub"><option value="1">Subdivided: 1 e &amp; a</option><option value="0">Crotchets: 1 2 3 4</option></select></div>
+    <div class="row"><label class="lab" for="sVisualise">Visualise first<span class="hint">Each rep runs twice: first with the clicks but nothing recorded, while you imagine playing it (sound, feel, timing), then again for real.</span></label><input type="checkbox" id="sVisualise"></div>
     <div class="row"><label class="lab" for="sSilent">Silent target clicks<span class="hint">Leaves out the clicks you're aiming for, so you hear your own entries clearly</span></label><input type="checkbox" id="sSilent"></div>
     <div class="row" style="display:block"><label class="lab">Targets can fall on<span class="hint">The very first slot is never a target</span></label><div class="toggles" id="typeToggles"></div></div>
     <div class="row"><label class="lab" for="sClickVol">Click volume</label><input type="range" id="sClickVol" min="0" max="1" step="0.05"></div>
@@ -152,7 +153,7 @@ const label = i => i % 4 === 0 ? String(i / 4 + 1) : SUBN[i % 4];
 const slotName = i => i % 4 === 0 ? "beat " + (i / 4 + 1) : "the " + SUBN[i % 4] + " of " + (Math.floor(i / 4) + 1);
 const TYPES = [["beat", "Beats"], ["e", "e"], ["&", "&"], ["a", "a"]];
 const typeOf = i => i % 4 === 0 ? "beat" : SUBN[i % 4];
-const DEFAULTS = { notes: 1, slots: 8, view: "both", tempo: 60, lead: 4, leadSub: true, silent: true, types: ["beat","e","&","a"], clickVol: 0.8, playVol: 0.67, autoLevel: true };
+const DEFAULTS = { notes: 1, slots: 8, view: "both", tempo: 60, lead: 4, leadSub: true, silent: true, types: ["beat","e","&","a"], clickVol: 0.8, playVol: 0.67, autoLevel: true, visualise: false };
 const STORE_KEY = "notePlacement.v2", LOG_KEY = "notePlacement.log";
 let S = (() => { try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(STORE_KEY)) || {}); } catch (e) { return { ...DEFAULTS }; } })();
 const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) {} };
@@ -357,32 +358,41 @@ async function take(same){
   lastKey = targets.join(); showTargets();
   $("startBtn").hidden = true; $("againBtn").hidden = true; $("nextBtn").hidden = true;
   const n = nSlots, beat = 60 / S.tempo, sq = beat / 4, lead = Number(S.lead);
-  pcm.start();
-  const t0 = ac.currentTime + 0.5, g0 = t0 + lead * beat;
-  const heard = [], slotTimes = [];
-  for (let i = 0; i < lead; i++) {
-    const tb = t0 + i * beat, k = i === 0 ? "down" : "beat";
-    click(tb, k); heard.push({ t: tb, kind: k });
-    if (S.leadSub) for (let s = 1; s < 4; s++) { const ts = tb + s * sq; click(ts, "sub"); heard.push({ t: ts, kind: "sub" }); }
-  }
-  for (let k = 0; k < n; k++) {
-    const t = g0 + k * sq, kind = k === 0 ? "down" : k % 4 === 0 ? "beat" : "sub"; slotTimes.push(t);
-    if (!(S.silent && targets.includes(k))) { click(t, kind); heard.push({ t, kind }); }
-  }
-  const end = g0 + n * sq + beat;
-  status(lead ? "Count-in…" : "Go");
+  // one pass: count-in then the slot clicks, starting at t0. The visualise pass is the same, unrecorded.
+  const pass = t0 => {
+    const g0 = t0 + lead * beat, heard = [], slotTimes = [];
+    for (let i = 0; i < lead; i++) {
+      const tb = t0 + i * beat, k = i === 0 ? "down" : "beat";
+      click(tb, k); heard.push({ t: tb, kind: k });
+      if (S.leadSub) for (let s = 1; s < 4; s++) { const ts = tb + s * sq; click(ts, "sub"); heard.push({ t: ts, kind: "sub" }); }
+    }
+    for (let k = 0; k < n; k++) {
+      const t = g0 + k * sq, kind = k === 0 ? "down" : k % 4 === 0 ? "beat" : "sub"; slotTimes.push(t);
+      if (!(S.silent && targets.includes(k))) { click(t, kind); heard.push({ t, kind }); }
+    }
+    return { g0, heard, slotTimes, end: g0 + n * sq + beat };
+  };
   const chips = countRow.children;
-  await new Promise(res => {
+  const animate = (p, until, visual) => new Promise(res => {
     const tick = () => {
       const now = ac.currentTime;
-      if (now >= g0 - 0.02) status("Play");
-      const k = Math.floor((now - g0) / sq);
+      status(now >= p.g0 - 0.02 ? (visual ? (now >= p.g0 + n * sq ? "Now play it" : "Imagine") : "Play") : (visual ? "Count-in · visualise" : lead ? "Count-in…" : "Go"));
+      const k = Math.floor((now - p.g0) / sq);
       for (let i = 0; i < n; i++) chips[i].classList.toggle("on", i === k);
-      if (now >= end) return res();
+      if (now >= until) return res();
       requestAnimationFrame(tick);
     };
     tick();
   });
+  let t0 = ac.currentTime + 0.5;
+  if (S.visualise) {
+    // the real pass follows on the pulse: one beat after the last slot (a bar line when the grid is a whole bar)
+    const v = pass(t0); t0 = v.end;
+    await animate(v, t0 - 0.25, true);
+  }
+  pcm.start();
+  const { g0, heard, slotTimes, end } = pass(t0);
+  await animate({ g0 }, end, false);
   for (const c of chips) c.classList.remove("on");
   const tk = await pcm.stop();
   busy = false;
@@ -557,6 +567,7 @@ bind("sTempo", "tempo", v => Math.min(160, Math.max(30, Number(v) || 60)));
 bind("sLead", "lead", Number);
 bind("sLeadSub", "leadSub", v => v === "1");
 bind("sSilent", "silent");
+bind("sVisualise", "visualise");
 bind("sClickVol", "clickVol", Number);
 bind("sPlayVol", "playVol", Number);
 bind("sAutoLevel", "autoLevel");

@@ -251,6 +251,7 @@ input[type=number]{width:84px}
       <h3>Phrase</h3>
       <div class="row"><label class="lab" for="sValue">Note value</label>
         <select id="sValue"><option value="level">Level default</option><option value="w">Semibreve</option><option value="h">Minim</option><option value="q">Crotchet</option></select></div>
+      <div class="row"><label class="lab" for="sVisualise">Visualise first<span class="hint">Each rep runs twice: first with the clicks but nothing recorded, while you imagine playing it (sound, feel, timing), then again for real.</span></label><label class="switch"><input type="checkbox" id="sVisualise"><span></span></label></div>
       <div class="row"><label class="lab" for="sCap">Top partial<span class="hint">Caps the highest note at every level</span></label>
         <select id="sCap"><option value="4">4th (C5 open)</option><option value="5">5th (E5 open)</option><option value="6">6th (G5 open)</option></select></div>
     </div>
@@ -307,7 +308,7 @@ const SUBS = { "8": [[0.5, "&"]], "trip": [[1/3, "trip"], [2/3, "let"]], "16": [
 const PAD = 0.15; // seconds of extra margin either side of a window
 
 const DEFAULTS = { level: 0, type: "lip", tempo: 60, sub: "8", density: "full", clickVol: 0.8, clickSound: "noise",
-  value: "level", cap: 6, before: 1, after: 1, lat: 0, concert: false };
+  value: "level", cap: 6, before: 1, after: 1, lat: 0, concert: false, visualise: false };
 const STORE = "noteTransitions.v1", LOG_KEY = "noteTransitions.log";
 let S = Object.assign({}, DEFAULTS, readJSON(STORE, {}));
 function readJSON(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
@@ -661,30 +662,38 @@ async function startRep(){
   running = true; setStartBtn();
   const ph = phrase, beat = 60 / S.tempo;
   const { ev, starts, end } = buildTimeline(ph);
-  const t0 = ac.currentTime + 0.25;
-  ev.forEach(e => { e.t = t0 + e.pos * beat; click(e.t, e.kind); });
+  // Visualise first: the whole rep runs once unrecorded, then again for real, its count-in on the next bar line.
+  const first = ac.currentTime + 0.25, gap = Math.ceil(end / 4 - 1e-9) * 4;
+  const passes = S.visualise ? [first, first + gap * beat] : [first], t0 = passes[passes.length - 1];
+  const clicks = [];
+  passes.forEach(p => ev.forEach(e => { const t = p + e.pos * beat; click(t, e.kind); clicks.push(t); }));
+  ev.forEach(e => { e.t = t0 + e.pos * beat; });
   recChunks = []; recording = true; micNode.setOn(true);
-  rep = { phrase: ph, t0, beat, starts, tempo: S.tempo, clicks: ev.map(e => e.t) };
+  rep = { phrase: ph, t0, beat, starts, tempo: S.tempo, clicks };
   const ciEv = ev.filter(e => e.ci), chips = renderChips(ciEv);
+  const entryChip = chips[chips.length - 1];
   const tEnd = t0 + end * beat;
   const frame = () => {
     if (!running) return;
-    const now = ac.currentTime, pos = (now - t0) / beat;
+    const now = ac.currentTime, vis = passes.length > 1 && now < t0 - 0.05, base = vis ? passes[0] : t0, pos = (now - base) / beat;
+    entryChip.textContent = vis ? "IMAGINE" : "PLAY";
+    if (vis && pos >= end) { chips.forEach(c => c.classList.remove("on")); setStatus("Now play it", true); $("tlFill").style.width = "0%"; rafId = requestAnimationFrame(frame); return; }
     chips.forEach(c => c.classList.remove("on"));
     if (pos < 4) {
       let cur = -1; ciEv.forEach((e, i) => { if (e.pos <= pos) cur = i; });
       if (cur >= 0 && pos - ciEv[cur].pos < 0.3) chips[cur].classList.add("on");
-      setStatus(pos < 0 ? "Get ready" : "Count in");
-    } else if (now < tEnd) {
+      setStatus(pos < 0 ? "Get ready" : vis ? "Count in · visualise" : "Count in");
+    } else if (vis || now < tEnd) {
       if (pos - 4 < 0.6) chips[chips.length - 1].classList.add("on");
       const q = pos - 4;
       let i = -1; ph.starts.forEach((x, j) => { if (x <= q + 1e-6) i = j; });
       const inRest = i < 0 || q >= ph.starts[i] + ph.durs[i];
       const kNext = ph.changes.findIndex(c => ph.starts[c.b] > q && ph.starts[c.b] - q <= 1);
       const kJust = ph.changes.findIndex(c => q >= ph.starts[c.b] && q - ph.starts[c.b] < 0.6);
-      if (kNext >= 0) setStatus("Change " + circ(kNext) + " next", true);
-      else if (kJust >= 0) setStatus("Change " + circ(kJust), true);
-      else setStatus(inRest ? "Rest" : "Note " + (i + 1) + " · listen");
+      const pre = vis ? "Imagine · " : "";
+      if (kNext >= 0) setStatus(pre + "Change " + circ(kNext) + " next", true);
+      else if (kJust >= 0) setStatus(pre + "Change " + circ(kJust), true);
+      else setStatus(pre + (inRest ? "Rest" : "Note " + (i + 1) + (vis ? "" : " · listen")));
       $("tlFill").style.width = Math.min(100, (pos - 4) / (end - 4) * 100) + "%";
     } else {
       $("tlFill").style.width = "100%";
@@ -936,7 +945,7 @@ function syncUI(){
   $("pCustom").value = S.customId || ""; $("editPhraseBtn").hidden = !CUSTOM.length;
   $("sTempo").value = S.tempo; $("sSub").value = S.sub; $("sDensity").value = S.density; $("sClickVol").value = S.clickVol; $("sClickSound").value = S.clickSound;
   $("sValue").value = S.value; $("sCap").value = S.cap; $("sBefore").value = S.before; $("sAfter").value = S.after;
-  $("sLat").value = S.lat; $("sConcert").checked = S.concert;
+  $("sLat").value = S.lat; $("sConcert").checked = S.concert; $("sVisualise").checked = !!S.visualise;
   $("gistHint").textContent = localStorage.getItem("gist_id") ? "Uses the Gist set up in Trumpet Practice; saves after every rep" : "Not set up: connect GitHub in Trumpet Practice first";
   updateMeta();
 }
@@ -967,6 +976,7 @@ bind("sBefore", "before", t => Number(t.value));
 bind("sAfter", "after", t => Number(t.value));
 bind("sLat", "lat", t => Math.max(-300, Math.min(500, Number(t.value) || 0)));
 bind("sConcert", "concert", t => t.checked);
+bind("sVisualise", "visualise", t => t.checked);
 
 $("startBtn").addEventListener("click", () => { if (running) stopRep(); else startRep(); });
 $("prevWin").addEventListener("click", () => { if (win > 0) { win--; showWindow(); } });

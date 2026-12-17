@@ -223,6 +223,7 @@ input[type=range]{width:150px; accent-color:var(--accent)}
       <div class="row"><label class="lab" for="sMinutes">Session length<span class="hint">Minutes (0 = no timer)</span></label><input type="number" id="sMinutes" min="0" max="120" step="1"></div>
       <div class="row"><label class="lab" for="sAdvance">Next note</label>
         <select id="sAdvance"><option value="auto">Automatic</option><option value="tap">Tap when ready</option></select></div>
+      <div class="row"><label class="lab" for="sVisualise">Visualise first<span class="hint">Each rep runs twice: first with the clicks but nothing recorded, while you imagine playing it (sound, feel, timing), then again for real.</span></label><label class="switch"><input type="checkbox" id="sVisualise"><span></span></label></div>
       <div class="row" id="restRow"><label class="lab" for="sRest">Rest between notes<span class="hint">Seconds</span></label><input type="number" id="sRest" min="0" max="30" step="0.5"></div>
     </div>
 
@@ -372,7 +373,7 @@ const DEFAULTS = {
   tempo: 72, pattern: "4ea", bars: 1,
   inst: "bb-tpt", lo: 60, hi: 72, acc: false, contrast: -4,
   dyn: ["mp","mf"], len: ["16","8","q","h","w"], art: ["plain","stacc","accent","tenuto"],
-  ref: true, refLen: "short", refVol: 0.5, playVol: 0.67, clickVol: 0.8, clickSound: "noise", rec: false, autoReplay: false, autoLevel: true, review: false
+  ref: true, refLen: "short", refVol: 0.5, playVol: 0.67, clickVol: 0.8, clickSound: "noise", rec: false, autoReplay: false, autoLevel: true, review: false, visualise: false
 };
 
 /* ---------------- Settings ---------------- */
@@ -678,7 +679,7 @@ function buildEvents(){
   return { ev, bars };
 }
 
-function renderChips(barEvents){
+function renderChips(barEvents, entryLabel = "PLAY"){
   countRow.innerHTML = "";
   barEvents.forEach(e => {
     const c = document.createElement("div");
@@ -687,7 +688,7 @@ function renderChips(barEvents){
     countRow.appendChild(c);
   });
   const entry = document.createElement("div");
-  entry.className = "chip entry"; entry.textContent = "PLAY";
+  entry.className = "chip entry"; entry.textContent = entryLabel;
   countRow.appendChild(entry);
   return [...countRow.children];
 }
@@ -708,17 +709,21 @@ function setupPulse(beats){
   pulseLabel.textContent = beats === 1 ? "1 beat" : beats + " beats";
 }
 
-function runRep(n, sid){
+// visual: the "Visualise first" pass: same clicks, nothing recorded, "Imagine" in place of "Play".
+// at: when the count-in starts (to follow on from the visualise pass); resolves with the time the next bar starts.
+function runRep(n, sid, visual = false, at = 0){
   return new Promise(resolve => {
     const beat = 60 / S.tempo;
     const { ev, bars } = buildEvents();
-    const t0 = ac.currentTime + 0.12;
+    const t0 = Math.max(at, ac.currentTime + 0.12);
     const entry = t0 + bars * 4 * beat;
     const end = entry + n.beats * beat;
+    const nextBar = entry + Math.max(1, Math.ceil(n.beats / 4 - 1e-9)) * 4 * beat;
+    const stopAt = visual ? Math.min(end, nextBar - 0.15) : end; // hand over early enough to schedule the next count-in on the bar
     ev.forEach(e => { e.t = t0 + e.pos * beat; click(e.t, e.kind); });
-    lastEntry = entry; lastClicks = ev.map(e => e.t); // after the times are set
+    if (!visual) { lastEntry = entry; lastClicks = ev.map(e => e.t); } // after the times are set
     // start recording one beat before the entry (small margin for recorder start-up)
-    if (recOn() && micStream) {
+    if (!visual && recOn() && micStream) {
       const recAt = Math.max(0, (entry - beat - 0.15 - ac.currentTime) * 1000);
       setTimeout(() => { if (sid === sessionId && micStream) startRec(); }, recAt);
     }
@@ -730,7 +735,7 @@ function runRep(n, sid){
       pending.delete(cancel);
       chips.forEach(c => c.classList.remove("on"));
       beatDot.classList.remove("on");
-      resolve(ok);
+      resolve(ok ? nextBar : false);
     };
     const cancel = () => finish(false);
     pending.add(cancel);
@@ -742,19 +747,19 @@ function runRep(n, sid){
         let cur = null;
         for (const e of ev) if (e.t <= now) cur = e;
         const bar = cur ? cur.bar : 0;
-        if (bar !== curBar) { curBar = bar; chips = renderChips(ev.filter(e => e.bar === bar)); }
+        if (bar !== curBar) { curBar = bar; chips = renderChips(ev.filter(e => e.bar === bar), visual ? "IMAGINE" : "PLAY"); }
         chips.forEach(c => c.classList.remove("on"));
         if (cur && now - cur.t < Math.min(0.14, beat * 0.22 + 0.04)) chips[cur.idx].classList.add("on");
         const onBeat = cur && cur.kind !== "sub" && now - cur.t < 0.1;
         beatDot.classList.toggle("on", !!onBeat);
-        if (cur) status("Count in");
-      } else if (now < end) {
-        if (curBar !== bars - 1 || !chips.length) { curBar = bars - 1; chips = renderChips(ev.filter(e => e.bar === curBar)); }
+        if (cur) status(visual ? "Count in · visualise" : "Count in");
+      } else if (now < stopAt) {
+        if (curBar !== bars - 1 || !chips.length) { curBar = bars - 1; chips = renderChips(ev.filter(e => e.bar === curBar), visual ? "IMAGINE" : "PLAY"); }
         const into = now - entry;
         const entryChip = chips[chips.length - 1];
         chips.forEach(c => c.classList.remove("on"));
         if (into < Math.max(0.25, beat * 0.6)) entryChip.classList.add("on");
-        status(into < beat * 0.6 ? "Play" : "Hold");
+        status(visual ? (into < beat * 0.6 ? "Imagine it" : "Imagine · hold") : into < beat * 0.6 ? "Play" : "Hold");
         const beatIdx = Math.floor(into / beat);
         beatDot.classList.toggle("on", into - beatIdx * beat < 0.1);
         if (beatIdx !== lastBeatShown) lastBeatShown = beatIdx;
@@ -762,7 +767,7 @@ function runRep(n, sid){
         pulseFill.style.width = Math.min(100, (into / beat) / shown * 100) + "%";
       } else {
         pulseFill.style.width = (n.beats / Math.max(1, n.beats) * 100) + "%";
-        if (recOn() && recorder) setTimeout(stopRec, 600);
+        if (!visual && recOn() && recorder) setTimeout(stopRec, 600);
         finish(true);
         return;
       }
@@ -800,7 +805,9 @@ async function session(){
       if (!(await wait(500))) return;
     }
     if (sid !== sessionId) return;
-    if (!(await runRep(n, sid))) return;
+    let at = 0;
+    if (S.visualise) { at = await runRep(n, sid, true); if (!at) return; } // then straight into the real count-in, on the next bar
+    if (!(await runRep(n, sid, false, at))) return;
     if (S.review && (pcmDone || recDone)) {
       const got = pcmDone || recDone; pcmDone = null; recDone = null;
       if (await Promise.race([got, wait(3000)])) {
@@ -1128,6 +1135,7 @@ function syncUI(){
   $("sClickSound").value = S.clickSound || "noise";
   $("sRec").checked = !!S.rec;
   $("sAutoReplay").checked = !!S.autoReplay;
+  $("sVisualise").checked = !!S.visualise;
   $("sReview").checked = !!S.review;
   $("sAutoLevel").checked = !!S.autoLevel;
   document.querySelectorAll("#dynToggles .tog").forEach(b => b.classList.toggle("on", S.dyn.includes(b.dataset.id)));
@@ -1172,6 +1180,7 @@ $("sRec").addEventListener("change", e => {
   else if (running) ensureMic();
 });
 $("sAutoReplay").addEventListener("change", e => { S.autoReplay = e.target.checked; commit(); });
+$("sVisualise").addEventListener("change", e => { S.visualise = e.target.checked; commit(); });
 $("sReview").addEventListener("change", e => {
   S.review = e.target.checked; commit();
   if (S.review && running) ensureMic();
