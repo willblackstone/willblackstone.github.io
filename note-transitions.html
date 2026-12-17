@@ -34,6 +34,32 @@ main{flex:1; display:flex; flex-direction:column; align-items:center; padding:0 
 .stave-card{padding:8px 8px 6px; display:flex; flex-direction:column; align-items:center}
 #stave{width:100%}
 #stave svg{width:100%; height:auto; display:block}
+.custom-pick{display:flex; gap:8px; flex:1 1 280px}
+.custom-pick select{flex:1; min-width:0}
+.timeline .seg.rest{background:repeating-linear-gradient(45deg, transparent 0 6px, rgba(0,0,0,.07) 6px 12px)}
+.editor{width:100%; max-width:760px; padding:12px; display:flex; flex-direction:column; gap:12px}
+.ed-head{display:flex; gap:8px; align-items:center}
+.ed-head input{flex:1; min-width:0; font:inherit; font-size:17px; padding:10px 12px; border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink)}
+.ed-stave{min-height:110px; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:14px; text-align:center}
+.ed-stave svg{width:100%; height:auto; display:block}
+.ed-notes{display:flex; flex-wrap:wrap; gap:6px}
+.ed-chip{border:1.5px solid var(--line); background:var(--card); border-radius:10px; padding:5px 9px; font-size:15px; font-weight:700; cursor:pointer; line-height:1.2; text-align:center; min-width:44px}
+.ed-chip small{display:block; font-size:11px; font-weight:500; color:var(--muted)}
+.ed-chip.on{border-color:var(--accent); background:var(--accent-soft)}
+.ed-chip.rest{color:var(--muted); border-style:dashed}
+.ed-chip.cursor{border-style:dashed; border-color:var(--play); color:#8a6a00; cursor:default}
+.ed-chip .du{color:var(--warn)}
+.ed-sel{display:flex; flex-direction:column; gap:8px; padding:10px; border-radius:12px; background:#faf8f3}
+.ed-row{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+.ed-lab{font-size:13px; color:var(--muted); font-weight:600; min-width:84px}
+.ed-len button{min-width:44px; font-size:17px}
+.keys{display:grid; grid-template-columns:repeat(12, minmax(0, 1fr)); gap:4px}
+.key{height:48px; border:1px solid var(--line); border-radius:8px; background:var(--card); font-weight:700; font-size:15px; cursor:pointer; padding:0; line-height:1.1}
+.key small{display:block; font-size:10px; font-weight:500; opacity:.7}
+.key.acc{background:#3a3833; color:#fff; border-color:#3a3833}
+.key.on{outline:3px solid var(--play); outline-offset:-1px}
+.key.blank{visibility:hidden}
+@media (max-width:480px){ .key{font-size:12px; height:44px} }
 .phrase-label{font-size:13px; color:var(--muted); text-align:center; min-height:18px}
 .status{text-align:center; font-size:15px; color:var(--muted); min-height:20px; font-weight:600; text-transform:uppercase; letter-spacing:.12em}
 .status.change{color:var(--play)}
@@ -137,6 +163,11 @@ input[type=number]{width:84px}
       <option value="tongued">Tongued legato</option>
       <option value="mixed">Mixed</option>
     </select>
+    <div class="custom-pick" id="customPick" hidden>
+      <select id="pCustom" aria-label="My phrase"></select>
+      <button class="tog" id="editPhraseBtn">Edit</button>
+      <button class="tog" id="newPhraseBtn">+ New</button>
+    </div>
   </div>
 
   <div class="card stave-card">
@@ -178,6 +209,26 @@ input[type=number]{width:84px}
   <div class="card summary" id="summary" hidden></div>
 
   <div class="meta"><span id="repMeta">Reps: 0</span><span id="tempoMeta"></span><span id="syncMeta"></span><a href="#" id="endBtn">Session summary</a></div>
+</div>
+
+<div class="card editor" id="editor" hidden>
+  <div class="ed-head">
+    <input id="edName" placeholder="Phrase name" maxlength="60" autocomplete="off">
+    <button class="btn small" id="edCancel">Cancel</button>
+    <button class="btn small primary" id="edSave" style="min-width:0">Save</button>
+  </div>
+  <div class="ed-stave" id="edStave"></div>
+  <div class="ed-notes" id="edNotes"></div>
+  <div class="ed-sel" id="edSel" hidden></div>
+  <div class="ed-row"><span class="ed-lab">Length</span>
+    <div class="seg-ctl ed-len" id="edLen">
+      <button data-d="4" title="Semibreve"></button><button data-d="3" title="Dotted minim"></button><button data-d="2" title="Minim"></button><button data-d="1.5" title="Dotted crotchet"></button><button data-d="1" title="Crotchet"></button><button data-d="0.5" title="Quaver"></button>
+    </div>
+    <button class="tog" id="edRest">+ Rest</button>
+  </div>
+  <div class="keys" id="edKeys"></div>
+  <p class="small-note">Written pitch for B♭ trumpet, 4/4. Tap a key to add a note at the dashed + (you'll hear it). Tap a note above to change its pitch, length or fingering. Slurs are marked lip or fingered from the fingerings.</p>
+  <div class="controls"><button class="btn small" id="edDelete">Delete phrase</button></div>
 </div>
 </main>
 
@@ -231,7 +282,7 @@ const $ = id => document.getElementById(id);
 /* ================= Config ================= */
 const TRANSPOSE = -2; // B♭ trumpet: written → concert
 // Open partials, written pitch (MIDI). Partial 2 = C4.
-const OPEN = { 2: 60, 3: 67, 4: 72, 5: 76, 6: 79 };
+const OPEN = { 2: 60, 3: 67, 4: 72, 5: 76, 6: 79, 8: 84 }; // 8th: A5–C6 in custom phrases only
 const VALVES = [ // id, semitones lowered
   ["0", 0], ["2", 1], ["1", 2], ["1+2", 3], ["2+3", 4], ["1+3", 5], ["1+2+3", 6]
 ];
@@ -356,54 +407,134 @@ function genPairPhrase(L, value, types){
 }
 
 /* ================= Notation ================= */
-const CIRCLED = ["①","②","③","④","⑤"];
-function renderPhrase(ph){
-  const el = $("stave"); el.innerHTML = "";
-  if (!ph) { el.innerHTML = '<p class="phrase-label">No phrase fits these settings. Try a higher top partial.</p>'; return; }
-  const perBar = 4 / ph.beats;
-  const bars = [];
-  ph.notes.forEach((n, i) => { const b = Math.floor(i / perBar); (bars[b] = bars[b] || []).push(i); });
-  const barW = ph.beats === 4 ? 110 : ph.beats === 2 ? 160 : 230, firstW = barW + 70;
-  const W = firstW + (bars.length - 1) * barW + 10, H = 170;
+const CIRCLED = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳".split("");
+const circ = k => CIRCLED[k] || "(" + (k + 1) + ")";
+
+/* ================= Phrase shape =================
+   Every phrase, generated or custom, ends up as: notes [{p, l}], starts/durs (beats from the first
+   note), total beats, items (notes and rests in order, for the stave) and changes [{a, b, type}]:
+   the note pairs the recording is cut around. */
+function shape(ph){
+  if (!ph || ph.changes) return ph;
+  ph.items = ph.notes.map((n, i) => ({ n: i, d: ph.beats }));
+  ph.starts = ph.notes.map((_, i) => i * ph.beats); ph.durs = ph.notes.map(() => ph.beats);
+  ph.total = ph.notes.length * ph.beats;
+  ph.changes = ph.trans.map((t, k) => ({ a: k, b: k + 1, type: t.type, note: t.note }));
+  return ph;
+}
+// fingerings for a written pitch, standard first (fewest valves down)
+function fingerings(m){
+  return Object.keys(OPEN).map(Number).map(p => ({ p, l: OPEN[p] - m })).filter(f => f.l >= 0 && f.l <= 6).sort((a, b) => a.l - b.l);
+}
+function buildCustom(cp){
+  const notes = [], starts = [], durs = [], items = [], changes = [];
+  let pos = 0, prev = -1, gap = false;
+  cp.items.forEach(it => {
+    if (it.rest) { items.push({ rest: true, d: it.d }); gap = true; }
+    else {
+      const i = notes.length, f = fingerings(it.m).find(f => f.l === it.l) || fingerings(it.m)[0];
+      notes.push({ p: f.p, l: f.l }); starts.push(pos); durs.push(it.d); items.push({ n: i, d: it.d });
+      if (prev >= 0 && !gap && it.into !== "skip") {
+        const a = notes[prev], same = pitch(a) === it.m;
+        changes.push({ a: prev, b: i, type: it.into === "tongued" || same ? "tongued" : a.l === f.l ? "lip" : "fingered" });
+      }
+      prev = i; gap = false;
+    }
+    pos += it.d;
+  });
+  return { custom: cp.name || "Untitled", id: cp.id, notes, starts, durs, items, changes, total: pos, value: null };
+}
+const DURS = [[4, "w", 0], [3, "h", 1], [2, "h", 0], [1.5, "q", 1], [1, "q", 0], [0.75, "8", 1], [0.5, "8", 0], [0.25, "16", 0]];
+const splitDur = d => { const out = []; let r = d; while (r > 1e-6) { const f = DURS.find(x => x[0] <= r + 1e-6); if (!f) break; out.push(f); r -= f[0]; } return out; };
+function renderPhrase(ph, el = $("stave"), labelEl = $("phraseLabel")){
+  el.innerHTML = "";
+  if (!ph) {
+    el.innerHTML = '<p class="phrase-label">' + (S.custom ? "No phrases yet. Tap + New to write one." : "No phrase fits these settings. Try a higher top partial.") + "</p>";
+    if (labelEl) labelEl.textContent = ""; return;
+  }
+  // 1) cut the items into 4/4 bars, splitting (and tying) anything that crosses a barline
+  const bars = [[]], changeAt = {};
+  ph.changes.forEach((c, k) => { changeAt[c.b] = k; });
+  let pos = 0;
+  ph.items.forEach(it => {
+    let left = it.d, first = true, prevPiece = null;
+    while (left > 1e-6) {
+      const room = 4 - (pos % 4), take = Math.min(left, room);
+      splitDur(take).forEach(f => {
+        const piece = { it, f, first, tieFrom: prevPiece };
+        bars[bars.length - 1].push(piece); prevPiece = it.rest ? null : piece; first = false;
+      });
+      left -= take; pos += take;
+      if (Math.abs(pos % 4) < 1e-6 && (left > 1e-6 || ph.items[ph.items.length - 1] !== it)) bars.push([]);
+    }
+  });
+  if (!bars[bars.length - 1].length) bars.pop();
+  const lastFill = (4 - (pos % 4)) % 4;
+  if (lastFill > 1e-6) splitDur(lastFill).forEach(f => bars[bars.length - 1].push({ it: { rest: true }, f, first: true }));
+  // 2) lay the bars out in lines
+  const LINE = 720, barW = b => Math.max(110, 40 + 50 * b.length);
+  const lines = [[]]; let lw = 70;
+  bars.forEach((b, i) => { const w = barW(b) + (lines[lines.length - 1].length ? 0 : 70); if (lines[lines.length - 1].length && lw + w > LINE) { lines.push([]); lw = 70; } lines[lines.length - 1].push(i); lw += barW(b); });
+  const LH = 140, W = Math.min(LINE, Math.max(...lines.map(l => l.reduce((a, i) => a + barW(bars[i]), 70)))) + 10, H = lines.length * LH + 30;
   const r = new VF.Renderer(el, VF.Renderer.Backends.SVG); r.resize(W, H);
   const ctx = r.getContext();
-  const vfNotes = [];
-  let x = 4;
-  bars.forEach((idxs, b) => {
-    const w = b === 0 ? firstW : barW;
-    const st = new VF.Stave(x, 30, w);
-    if (b === 0) st.addClef("treble").addTimeSignature("4/4");
-    if (b === bars.length - 1) st.setEndBarType(VF.Barline.type.END);
-    st.setContext(ctx).draw();
-    const ticks = idxs.map(i => {
-      const n = ph.notes[i];
-      const sn = new VF.StaveNote({ clef: "treble", keys: [vfKey(pitch(n))], duration: ph.value, auto_stem: true });
-      const v = new VF.Annotation(VALVE_ID[n.l]).setFont("Arial", 12).setVerticalJustification(VF.Annotation.VerticalJustify.BOTTOM);
-      sn.addModifier(v, 0);
-      if (i > 0) {
-        const t = ph.trans[i - 1];
-        const lab = CIRCLED[i - 1] + (pitch(n) > pitch(ph.notes[i - 1]) ? "↑" : "↓") + (t.type === "tongued" ? " du" : "");
-        sn.addModifier(new VF.Annotation(lab).setFont("Arial", 13, "bold").setVerticalJustification(VF.Annotation.VerticalJustify.TOP), 0);
-        if (t.type === "tongued") sn.addModifier(new VF.Articulation("a-").setPosition(VF.Modifier.Position.ABOVE), 0);
-      }
-      vfNotes.push(sn);
-      return sn;
+  const ties = [];
+  lines.forEach((idxs, li) => {
+    const total = idxs.reduce((a, i) => a + barW(bars[i]), 70), scale = lines.length > 1 && li < lines.length - 1 ? (W - 10) / total : 1;
+    let x = 4;
+    idxs.forEach((bi, j) => {
+      const w = (barW(bars[bi]) + (j === 0 ? 70 : 0)) * scale;
+      const st = new VF.Stave(x, 26 + li * LH, w);
+      if (j === 0) st.addClef("treble");
+      if (bi === 0) st.addTimeSignature("4/4");
+      if (bi === bars.length - 1) st.setEndBarType(VF.Barline.type.END);
+      st.setContext(ctx).draw();
+      const ticks = bars[bi].map(pc => {
+        const { it, f } = pc;
+        const sn = it.rest ? new VF.StaveNote({ keys: ["b/4"], duration: f[1] + "r" })
+                           : new VF.StaveNote({ clef: "treble", keys: [vfKey(pitch(ph.notes[it.n]))], duration: f[1], auto_stem: true });
+        if (f[2]) VF.Dot.buildAndAttach([sn], { all: true });
+        if (!it.rest && pc.first) {
+          const n = ph.notes[it.n];
+          sn.addModifier(new VF.Annotation(VALVE_ID[n.l]).setFont("Arial", 12).setVerticalJustification(VF.Annotation.VerticalJustify.BOTTOM), 0);
+          const k = changeAt[it.n];
+          if (k != null) {
+            const c = ph.changes[k], up = pitch(n) > pitch(ph.notes[c.a]), same = pitch(n) === pitch(ph.notes[c.a]);
+            sn.addModifier(new VF.Annotation(circ(k) + (same ? "" : up ? "↑" : "↓") + (c.type === "tongued" ? " du" : "")).setFont("Arial", 13, "bold").setVerticalJustification(VF.Annotation.VerticalJustify.TOP), 0);
+            if (c.type === "tongued") sn.addModifier(new VF.Articulation("a-").setPosition(VF.Modifier.Position.ABOVE), 0);
+          }
+        }
+        pc.sn = sn; pc.line = li;
+        if (pc.tieFrom) ties.push([pc.tieFrom, pc]);
+        return sn;
+      });
+      const voice = new VF.Voice({ num_beats: 4, beat_value: 4 }).setMode(VF.Voice.Mode.SOFT).addTickables(ticks);
+      try { VF.Accidental.applyAccidentals([voice], "C"); } catch (e) {}
+      let beams = [];
+      try { beams = VF.Beam.generateBeams(ticks); } catch (e) {}
+      new VF.Formatter().joinVoices([voice]).formatToStave([voice], st);
+      voice.draw(ctx, st);
+      beams.forEach(b => b.setContext(ctx).draw());
+      x += w;
     });
-    let left = 4 - idxs.length * ph.beats;
-    while (left > 0) { const d = left >= 2 ? 2 : 1; ticks.push(new VF.StaveNote({ keys: ["b/4"], duration: d === 2 ? "hr" : "qr" })); left -= d; }
-    const voice = new VF.Voice({ num_beats: 4, beat_value: 4 }).setMode(VF.Voice.Mode.SOFT).addTickables(ticks);
-    try { VF.Accidental.applyAccidentals([voice], "C"); } catch (e) {}
-    new VF.Formatter().joinVoices([voice]).formatToStave([voice], st);
-    voice.draw(ctx, st);
-    x += w;
+  });
+  ties.forEach(([a, b]) => {
+    const T = o => new VF.StaveTie(o).setContext(ctx).draw();
+    if (a.line === b.line) T({ first_note: a.sn, last_note: b.sn, first_indices: [0], last_indices: [0] });
+    else { T({ first_note: a.sn, last_note: null, first_indices: [0], last_indices: [0] }); T({ first_note: null, last_note: b.sn, first_indices: [0], last_indices: [0] }); }
   });
   const svg = el.querySelector("svg");
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.removeAttribute("width"); svg.removeAttribute("height");
   svg.style.width = "100%"; svg.style.height = "auto"; svg.style.maxWidth = Math.max(320, W * 1.6) + "px"; svg.style.margin = "0 auto";
-  const types = [...new Set(ph.trans.map(t => TYPES[t.type]))].join(" / ");
+  if (!labelEl) return;
+  const types = [...new Set(ph.changes.map(t => TYPES[t.type]))].join(" / ");
+  if (ph.custom) {
+    labelEl.textContent = `${ph.custom} · ${ph.changes.length} change${ph.changes.length === 1 ? "" : "s"}` + (types ? " · " + types : "") + (ph.changes.length ? "" : " · nothing to review: add a slurred or tongued change");
+    return;
+  }
   const notes = ph.notes.map(n => nameOf(pitch(n))).join(" → ");
-  const fb = ph.trans.find(t => t.note);
-  $("phraseLabel").textContent = `${types} · ${notes} · ${VALUES[ph.value].name}` + (fb ? ` · (${fb.note})` : "");
+  const fb = ph.changes.find(t => t.note);
+  labelEl.textContent = `${types} · ${notes} · ${VALUES[ph.value].name}` + (fb ? ` · (${fb.note})` : "");
 }
 
 /* ================= Audio: click (as First Notes) ================= */
@@ -489,17 +620,17 @@ function buildTimeline(ph){
   const ev = [];
   [[0, "1", "down"], [1, "2", "beat"], [2, "3", "beat"], [3, "4", "beat"]].forEach(([p, l, k]) => ev.push({ pos: p, label: l, kind: k, ci: true }));
   SUBS[S.sub].forEach(([o, l]) => ev.push({ pos: 3 + o, label: l, kind: "sub", ci: true }));
-  const starts = ph.notes.map((_, i) => 4 + i * ph.beats);
-  starts.forEach((s, i) => {
-    const D = ph.beats, last = i === starts.length - 1, lb = s + D - 1;
-    if (S.density === "full") for (let b = 1; b < D; b++) ev.push({ pos: s + b, kind: (s + b) % 4 === 0 ? "down" : "beat" });
-    if (!last) {
-      if (S.density === "leadins" && D > 1) ev.push({ pos: lb, kind: "beat" });
-      if (S.density !== "off") SUBS[S.sub].forEach(([o]) => ev.push({ pos: lb + o, kind: "sub" }));
-    }
+  const starts = ph.starts.map(x => 4 + x), end = 4 + ph.total, key = x => Math.round(x * 96);
+  const silent = new Set(starts.map(key)), seen = new Set(ev.map(e => key(e.pos)));
+  const add = (pos, kind) => { const k = key(pos); if (pos < 4 || pos >= end || silent.has(k) || seen.has(k)) return; seen.add(k); ev.push({ pos, kind }); };
+  if (S.density === "full") for (let b = 4; b < end; b++) add(b, b % 4 === 0 ? "down" : "beat");
+  ph.changes.forEach(c => {
+    const sb = starts[c.b], lb = Math.ceil(sb - 1e-6) - 1; // the last beat before the change
+    if (S.density === "leadins" && lb > starts[c.a] + 1e-6) add(lb, "beat");
+    if (S.density !== "off") SUBS[S.sub].forEach(([o]) => { if (lb + o < sb - 1e-6) add(lb + o, "sub"); });
   });
-  const silent = new Set(starts);
-  return { ev: ev.filter(e => !silent.has(e.pos)), starts, end: 4 + ph.notes.length * ph.beats };
+  ev.sort((a, b) => a.pos - b.pos);
+  return { ev, starts, end };
 }
 
 function renderChips(ev){
@@ -512,17 +643,18 @@ function renderTimelineBar(ph){
   const tl = $("timeline");
   tl.querySelectorAll(".seg,.num").forEach(e => e.remove());
   if (!ph) return;
-  const n = ph.notes.length;
-  for (let i = 0; i < n; i++) {
-    const s = document.createElement("div"); s.className = "seg";
-    s.style.left = (i / n * 100) + "%"; s.style.width = (100 / n) + "%"; tl.appendChild(s);
-    if (i) { const m = document.createElement("div"); m.className = "num"; m.style.left = (i / n * 100) + "%"; m.textContent = CIRCLED[i - 1]; tl.appendChild(m); }
-  }
+  const T = ph.total; let pos = 0;
+  ph.items.forEach(it => {
+    const s = document.createElement("div"); s.className = "seg" + (it.rest ? " rest" : "");
+    s.style.left = (pos / T * 100) + "%"; s.style.width = (it.d / T * 100) + "%"; tl.appendChild(s); pos += it.d;
+  });
+  ph.changes.forEach((c, k) => { const m = document.createElement("div"); m.className = "num"; m.style.left = (ph.starts[c.b] / T * 100) + "%"; m.textContent = circ(k); tl.appendChild(m); });
   $("tlFill").style.width = "0%";
 }
 
 async function startRep(){
   if (!phrase) return;
+  if (!phrase.changes.length) { toast("This phrase has no changes to review yet. Edit it and add a slurred or tongued change."); return; }
   ensureAudio();
   if (!(await ensureMic())) return;
   stopPlayback(); $("review").hidden = true; $("summary").hidden = true;
@@ -545,11 +677,14 @@ async function startRep(){
       setStatus(pos < 0 ? "Get ready" : "Count in");
     } else if (now < tEnd) {
       if (pos - 4 < 0.6) chips[chips.length - 1].classList.add("on");
-      const i = Math.min(ph.notes.length - 1, Math.floor((pos - 4) / ph.beats));
-      const intoNote = pos - starts[i];
-      const leadIn = i < ph.notes.length - 1 && intoNote >= ph.beats - 1;
-      if (leadIn) setStatus("Change " + CIRCLED[i] + " next", true);
-      else setStatus(intoNote < 0.6 && i > 0 ? "Change " + CIRCLED[i - 1] : "Note " + (i + 1) + " · listen", intoNote < 0.6 && i > 0);
+      const q = pos - 4;
+      let i = -1; ph.starts.forEach((x, j) => { if (x <= q + 1e-6) i = j; });
+      const inRest = i < 0 || q >= ph.starts[i] + ph.durs[i];
+      const kNext = ph.changes.findIndex(c => ph.starts[c.b] > q && ph.starts[c.b] - q <= 1);
+      const kJust = ph.changes.findIndex(c => q >= ph.starts[c.b] && q - ph.starts[c.b] < 0.6);
+      if (kNext >= 0) setStatus("Change " + circ(kNext) + " next", true);
+      else if (kJust >= 0) setStatus("Change " + circ(kJust), true);
+      else setStatus(inRest ? "Rest" : "Note " + (i + 1) + " · listen");
       $("tlFill").style.width = Math.min(100, (pos - 4) / (end - 4) * 100) + "%";
     } else {
       $("tlFill").style.width = "100%";
@@ -579,7 +714,7 @@ async function finishRep(){
     rep.latMeasured = !!m; rep.lat = m ? m.delay : latencySec();
   }
   if (!rep.rec) { toast("Nothing was recorded. Check the mic."); setStatus("Ready"); return; }
-  rep.windows = rep.phrase.trans.map((t, k) => ({ k, change: rep.t0 + rep.starts[k + 1] * rep.beat, tags: new Set(), cache: {} }));
+  rep.windows = rep.phrase.changes.map((c, k) => ({ k, change: rep.t0 + rep.starts[c.b] * rep.beat, tags: new Set(), cache: {} }));
   openReview();
 }
 
@@ -609,8 +744,8 @@ function openReview(){
   $("review").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 function showWindow(){
-  const n = rep.windows.length, w = rep.windows[win], ph = rep.phrase, t = ph.trans[win];
-  const a = ph.notes[win], b = ph.notes[win + 1];
+  const n = rep.windows.length, w = rep.windows[win], ph = rep.phrase, t = ph.changes[win];
+  const a = ph.notes[t.a], b = ph.notes[t.b];
   const up = pitch(b) > pitch(a);
   $("winLabel").innerHTML = `Change ${win + 1} of ${n} <span class="dir ${up ? "up" : "down"}">${up ? "↑ Up" : "↓ Down"}</span><span class="sub">${TYPES[t.type]} · ${disp(pitch(a))} (${VALVE_ID[a.l]}) → ${disp(pitch(b))} (${VALVE_ID[b.l]})</span>`;
   $("prevWin").style.visibility = win > 0 ? "visible" : "hidden";
@@ -674,7 +809,7 @@ function drawTrace(){
   g.strokeStyle = "rgba(0,0,0,.14)"; g.lineWidth = 1;
   for (let k = -4; k <= 4; k++) { const t = w.change + k * rep.beat; if (t > sp.pa && t < sp.pb && k) { g.beginPath(); g.moveTo(X(t), 0); g.lineTo(X(t), H); g.stroke(); } }
   // pitch axis: target pitches
-  const ph = rep.phrase, pa = pitch(ph.notes[win]), pb = pitch(ph.notes[win + 1]);
+  const ph = rep.phrase, pc = ph.changes[win], pa = pitch(ph.notes[pc.a]), pb = pitch(ph.notes[pc.b]);
   const lo = Math.min(pa, pb) - 3, hi = Math.max(pa, pb) + 3;
   const Y = m => H - 14 - (m - lo) / (hi - lo) * (H - 28);
   g.font = "12px -apple-system,Helvetica,Arial,sans-serif"; g.textBaseline = "middle";
@@ -713,12 +848,13 @@ const sessionStartIso = new Date().toISOString();
 function saveRep(){
   const ph = rep.phrase;
   const entry = {
-    date: new Date().toISOString(), trainer: "note-transitions", level: ph.level + 1, transitionType: S.type,
+    date: new Date().toISOString(), trainer: "note-transitions", level: ph.custom ? null : ph.level + 1, transitionType: ph.custom ? "custom" : S.type,
+    ...(ph.custom ? { custom: ph.custom } : {}),
     notes: ph.notes.map(n => nameOf(pitch(n))), valves: ph.notes.map(n => VALVE_ID[n.l]),
     tempo: rep.tempo, noteValue: ph.value, attention: Number($("att").value),
-    transitions: rep.windows.map((w, k) => ({ n: k + 1, type: ph.trans[k].type,
-      direction: pitch(ph.notes[k + 1]) > pitch(ph.notes[k]) ? "up" : "down",
-      from: nameOf(pitch(ph.notes[k])), to: nameOf(pitch(ph.notes[k + 1])), tags: [...w.tags] }))
+    transitions: rep.windows.map((w, k) => { const c = ph.changes[k], A = pitch(ph.notes[c.a]), B = pitch(ph.notes[c.b]);
+      return { n: k + 1, type: c.type, direction: B > A ? "up" : B < A ? "down" : "same",
+        from: nameOf(A), to: nameOf(B), tags: [...w.tags] }; })
   };
   LOG.push(entry);
   try { localStorage.setItem(LOG_KEY, JSON.stringify(LOG)); } catch (e) {}
@@ -779,17 +915,25 @@ function toast(m){ const t = $("toast"); t.textContent = m; t.classList.add("sho
 function updateMeta(){
   $("repMeta").textContent = "Reps: " + sessionEntries().length;
   $("tempoMeta").textContent = "♩ = " + S.tempo;
-  $("lvlLabel").textContent = "Level " + LEVELS[S.level].name;
+  $("lvlLabel").textContent = S.custom ? "My phrase" + (phrase && phrase.custom ? ": " + phrase.custom : "s") : "Level " + LEVELS[S.level].name;
 }
-function newPhrase(){ phrase = genPhrase(); renderPhrase(phrase); renderTimelineBar(phrase); setStatus("Ready"); }
+function newPhrase(){
+  if (S.custom) { const cp = CUSTOM.find(c => c.id === S.customId) || CUSTOM[0]; if (cp) S.customId = cp.id; phrase = cp ? buildCustom(cp) : null; }
+  else phrase = shape(genPhrase());
+  renderPhrase(phrase); renderTimelineBar(phrase); setStatus("Ready"); updateMeta();
+}
 
-$("pLevel").innerHTML = LEVELS.map((l, i) => `<option value="${i}">Level ${l.name}</option>`).join("");
+$("pLevel").innerHTML = LEVELS.map((l, i) => `<option value="${i}">Level ${l.name}</option>`).join("") + '<option value="custom">★ My phrases</option>';
 const halfBeats = [0.5, 1, 1.5, 2].map(v => `<option value="${v}">${v}</option>`).join("");
 $("sBefore").innerHTML = halfBeats; $("sAfter").innerHTML = halfBeats;
 $("tags").innerHTML = TAGS.map(t => `<button class="tog" data-t="${t}">${t}</button>`).join("");
 
 function syncUI(){
-  $("pLevel").value = S.level; $("pType").value = S.type;
+  $("pLevel").value = S.custom ? "custom" : S.level; $("pType").value = S.type;
+  if (CUSTOM.length && !CUSTOM.some(c => c.id === S.customId)) S.customId = CUSTOM[0].id;
+  $("pType").hidden = !!S.custom; $("customPick").hidden = !S.custom;
+  $("pCustom").innerHTML = CUSTOM.map(c => `<option value="${c.id}">${esc(c.name || "Untitled")}</option>`).join("");
+  $("pCustom").value = S.customId || ""; $("editPhraseBtn").hidden = !CUSTOM.length;
   $("sTempo").value = S.tempo; $("sSub").value = S.sub; $("sDensity").value = S.density; $("sClickVol").value = S.clickVol; $("sClickSound").value = S.clickSound;
   $("sValue").value = S.value; $("sCap").value = S.cap; $("sBefore").value = S.before; $("sAfter").value = S.after;
   $("sLat").value = S.lat; $("sConcert").checked = S.concert;
@@ -801,8 +945,15 @@ const bind = (id, key, fn, regen) => $(id).addEventListener("change", e => {
   if (key === "before" || key === "after" || key === "lat") { if (rep && rep.windows) { rep.windows.forEach(w => w.cache = {}); if (key === "lat" && !rep.latMeasured) rep.lat = latencySec(); showWindow(); } }
   if (key === "concert" && rep && rep.windows) showWindow();
 });
-$("pLevel").addEventListener("change", () => { pairIdx = 0; });
-bind("pLevel", "level", t => Number(t.value), true);
+$("pLevel").addEventListener("change", e => {
+  const v = e.target.value;
+  if (v === "custom") S.custom = true; else { S.custom = false; S.level = Number(v); pairIdx = 0; }
+  save(); syncUI(); if (!running) newPhrase();
+  if (S.custom && !CUSTOM.length) openEditor(null);
+});
+$("pCustom").addEventListener("change", e => { S.customId = e.target.value; save(); if (!running) newPhrase(); });
+$("editPhraseBtn").addEventListener("click", () => { const cp = CUSTOM.find(c => c.id === S.customId); if (cp) openEditor(cp); });
+$("newPhraseBtn").addEventListener("click", () => openEditor(null));
 bind("pType", "type", t => t.value, true);
 bind("sTempo", "tempo", t => Math.max(40, Math.min(120, Number(t.value) || 60)));
 bind("sSub", "sub", t => t.value);
@@ -866,8 +1017,154 @@ document.addEventListener("keydown", e => {
 });
 window.addEventListener("resize", () => drawTrace());
 
+/* ================= My phrases: tap editor ================= */
+const CUSTOM_KEY = "noteTransitions.custom";
+let CUSTOM = readJSON(CUSTOM_KEY, []);
+const saveCustom = () => { try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(CUSTOM)); } catch (e) {} };
+function esc(t){ return String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
+// little note-value icons (the Unicode semibreve/minim glyphs are missing from many fonts)
+function lenSym(d, h = 18){
+  const open = d >= 2, stem = d < 4, dot = d === 3 || d === 1.5, flag = d === 0.5;
+  return `<svg class="nv" viewBox="0 0 ${dot ? 20 : 14} 24" height="${h}" style="vertical-align:-4px" aria-hidden="true">` +
+    `<ellipse cx="6" cy="19" rx="4.6" ry="3.4" transform="rotate(-20 6 19)" fill="${open ? "none" : "currentColor"}" stroke="currentColor" stroke-width="1.6"/>` +
+    (stem ? '<line x1="10.2" y1="18" x2="10.2" y2="2" stroke="currentColor" stroke-width="1.5"/>' : "") +
+    (flag ? '<path d="M10.2 2 C 11 7, 15 8, 13.5 13" fill="none" stroke="currentColor" stroke-width="1.6"/>' : "") +
+    (dot ? '<circle cx="17" cy="19" r="1.8" fill="currentColor"/>' : "") + "</svg>";
+}
+document.querySelectorAll("#edLen button").forEach(b => { b.innerHTML = lenSym(Number(b.dataset.d), 22); });
+let ed = null; // { id, name, items, cur: { mode: "insert"|"edit", i }, len }
+function openEditor(cp){
+  if (running) stopRep();
+  stopPlayback(); $("review").hidden = true; $("summary").hidden = true; rep = null;
+  ed = cp ? { id: cp.id, name: cp.name, items: cp.items.map(it => ({ ...it })) } : { id: null, name: "", items: [] };
+  ed.cur = { mode: "insert", i: ed.items.length }; ed.len = ed.len || 2;
+  $("edName").value = ed.name; $("edDelete").hidden = !cp;
+  document.querySelector(".stage").hidden = true; $("editor").hidden = false;
+  renderEditor(); window.scrollTo(0, 0);
+}
+function closeEditor(){ ed = null; $("editor").hidden = true; document.querySelector(".stage").hidden = false; syncUI(); newPhrase(); }
+function renderKeys(){
+  const NAMES_K = ["C","C♯","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];
+  let h = "";
+  for (const oct of [6, 5, 4, 3]) for (let pc = 0; pc < 12; pc++) {
+    const m = (oct + 1) * 12 + pc;
+    if (m < 54 || m > 84) { h += '<button class="key blank" tabindex="-1" aria-hidden="true"></button>'; continue; }
+    h += `<button class="key${NAMES_K[pc].length > 1 ? " acc" : ""}" data-m="${m}">${NAMES_K[pc]}<small>${oct}</small></button>`;
+  }
+  $("edKeys").innerHTML = h;
+}
+function edPrevNote(i){ for (let j = i - 1; j >= 0; j--) { if (ed.items[j].rest) return null; return ed.items[j]; } return null; }
+function renderEditor(){
+  const cp = { id: ed.id, name: ed.name || "Untitled", items: ed.items };
+  if (ed.items.some(it => !it.rest)) renderPhrase(buildCustom(cp), $("edStave"), null);
+  else $("edStave").textContent = "Pick a length, then tap notes on the keys below.";
+  // note chips, with the insert cursor
+  const ph = buildCustom(cp);
+  let ni = 0; const chipFor = [];
+  ed.items.forEach((it, i) => { if (!it.rest) chipFor[i] = ni++; });
+  const changeInto = {}; ph.changes.forEach((c, k) => { changeInto[c.b] = { k, c }; });
+  let h = "";
+  ed.items.forEach((it, i) => {
+    if (ed.cur.mode === "insert" && ed.cur.i === i) h += '<span class="ed-chip cursor">+</span>';
+    const on = ed.cur.mode === "edit" && ed.cur.i === i ? " on" : "";
+    if (it.rest) h += `<button class="ed-chip rest${on}" data-i="${i}">rest<small>${lenSym(it.d, 14)}</small></button>`;
+    else {
+      const ci = changeInto[chipFor[i]], tag = ci ? `<small>${circ(ci.k)}${ci.c.type === "tongued" ? ' <span class="du">du</span>' : ""} · ${VALVE_ID[it.l]}</small>` : `<small>${VALVE_ID[it.l]}</small>`;
+      h += `<button class="ed-chip${on}" data-i="${i}">${nameOf(it.m)} ${lenSym(it.d)}${tag}</button>`;
+    }
+  });
+  if (ed.cur.mode === "insert" && ed.cur.i >= ed.items.length) h += '<span class="ed-chip cursor">+</span>';
+  $("edNotes").innerHTML = h;
+  // selected item panel
+  const sel = $("edSel");
+  if (ed.cur.mode === "edit") {
+    const it = ed.items[ed.cur.i], prev = edPrevNote(ed.cur.i);
+    let p = "";
+    if (!it.rest) {
+      const fs = fingerings(it.m);
+      if (fs.length > 1) p += '<div class="ed-row"><span class="ed-lab">Fingering</span><div class="seg-ctl" id="edFing">' +
+        fs.map((f, j) => `<button data-l="${f.l}" class="${f.l === it.l ? "on" : ""}">${VALVE_ID[f.l]}${j ? " (alt)" : ""}</button>`).join("") + "</div></div>";
+      if (prev) p += '<div class="ed-row"><span class="ed-lab">Into this note</span><div class="seg-ctl" id="edInto">' +
+        [["slur", "Slur"], ["tongued", "Tongued"], ["skip", "Don't review"]].map(([v, t]) => `<button data-v="${v}" class="${(it.into || "slur") === v ? "on" : ""}">${t}</button>`).join("") + "</div></div>";
+    }
+    p += '<div class="ed-row"><button class="tog" id="edLeft">◀ Move</button><button class="tog" id="edRight">Move ▶</button><button class="tog" id="edIns">+ Add after</button><button class="tog" id="edDel">Delete</button><button class="tog" id="edDone">Done</button></div>';
+    sel.innerHTML = p; sel.hidden = false;
+  } else { sel.innerHTML = ""; sel.hidden = true; }
+  // length and keys reflect the selection (or the length for new notes)
+  const curIt = ed.cur.mode === "edit" ? ed.items[ed.cur.i] : null, len = curIt ? curIt.d : ed.len;
+  $("edLen").querySelectorAll("button").forEach(b => b.classList.toggle("on", Number(b.dataset.d) === len));
+  $("edKeys").querySelectorAll(".key[data-m]").forEach(b => b.classList.toggle("on", !!curIt && !curIt.rest && Number(b.dataset.m) === curIt.m));
+  $("edSave").disabled = !ed.items.some(it => !it.rest);
+}
+function previewNote(m){
+  ensureAudio();
+  const t = ac.currentTime + 0.02, o = ac.createOscillator(), g = ac.createGain();
+  o.type = "triangle"; o.frequency.value = 440 * Math.pow(2, (m + TRANSPOSE - 69) / 12);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.5);
+}
+renderKeys();
+$("edKeys").addEventListener("click", e => {
+  const b = e.target.closest(".key[data-m]"); if (!b || !ed) return;
+  const m = Number(b.dataset.m), l = fingerings(m)[0].l;
+  previewNote(m);
+  if (ed.cur.mode === "edit") { const it = ed.items[ed.cur.i]; Object.assign(it, { m, l }); delete it.rest; }
+  else { ed.items.splice(ed.cur.i, 0, { m, l, d: ed.len }); ed.cur.i++; }
+  renderEditor();
+});
+$("edLen").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b || !ed) return;
+  const d = Number(b.dataset.d);
+  if (ed.cur.mode === "edit") ed.items[ed.cur.i].d = d; else ed.len = d;
+  renderEditor();
+});
+$("edRest").addEventListener("click", () => {
+  if (!ed) return;
+  if (ed.cur.mode === "edit") ed.cur = { mode: "insert", i: ed.cur.i + 1 };
+  ed.items.splice(ed.cur.i, 0, { rest: true, d: ed.len }); ed.cur.i++;
+  renderEditor();
+});
+$("edNotes").addEventListener("click", e => {
+  const b = e.target.closest(".ed-chip[data-i]"); if (!b || !ed) return;
+  const i = Number(b.dataset.i);
+  ed.cur = ed.cur.mode === "edit" && ed.cur.i === i ? { mode: "insert", i: ed.items.length } : { mode: "edit", i };
+  const it = ed.items[i]; if (ed.cur.mode === "edit" && !it.rest) previewNote(it.m);
+  renderEditor();
+});
+$("edSel").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b || !ed || ed.cur.mode !== "edit") return;
+  const i = ed.cur.i, it = ed.items[i];
+  if (b.dataset.l != null) it.l = Number(b.dataset.l);
+  else if (b.dataset.v) { if (b.dataset.v === "slur") delete it.into; else it.into = b.dataset.v; }
+  else if (b.id === "edDel") { ed.items.splice(i, 1); ed.cur = { mode: "insert", i: Math.min(i, ed.items.length) }; }
+  else if (b.id === "edIns") ed.cur = { mode: "insert", i: i + 1 };
+  else if (b.id === "edDone") ed.cur = { mode: "insert", i: ed.items.length };
+  else if (b.id === "edLeft" && i > 0) { ed.items.splice(i - 1, 0, ed.items.splice(i, 1)[0]); ed.cur.i--; }
+  else if (b.id === "edRight" && i < ed.items.length - 1) { ed.items.splice(i + 1, 0, ed.items.splice(i, 1)[0]); ed.cur.i++; }
+  renderEditor();
+});
+$("edName").addEventListener("input", e => { if (ed) ed.name = e.target.value; });
+$("edCancel").addEventListener("click", closeEditor);
+$("edSave").addEventListener("click", () => {
+  if (!ed || !ed.items.some(it => !it.rest)) return;
+  const items = ed.items.map(it => it.rest ? { rest: true, d: it.d } : { m: it.m, l: it.l, d: it.d, ...(it.into ? { into: it.into } : {}) });
+  const name = (ed.name || "").trim() || "Phrase " + (CUSTOM.length + 1);
+  if (ed.id) { const c = CUSTOM.find(c => c.id === ed.id); Object.assign(c, { name, items }); }
+  else { ed.id = Date.now().toString(36); CUSTOM.push({ id: ed.id, name, items }); }
+  saveCustom(); S.custom = true; S.customId = ed.id; save();
+  const n = buildCustom({ name, items }).changes.length;
+  closeEditor();
+  toast(n ? `Saved. ${n} change${n === 1 ? "" : "s"} to review: press Start.` : "Saved, but there are no changes to review yet: add notes slurred or tongued into each other.");
+});
+$("edDelete").addEventListener("click", () => {
+  if (!ed || !ed.id || !confirm("Delete this phrase?")) return;
+  CUSTOM = CUSTOM.filter(c => c.id !== ed.id); saveCustom();
+  S.customId = CUSTOM.length ? CUSTOM[0].id : null; save();
+  closeEditor();
+});
+
 syncUI(); newPhrase();
-window.__nt = { genPhrase, yin, wsola, buildTimeline, S, LEVELS, pitch }; // for quick checks
+window.__nt = { genPhrase, yin, wsola, buildTimeline, buildCustom, shape, fingerings, S, LEVELS, pitch }; // for quick checks
 })();
 </script>
 </body>
