@@ -53,6 +53,7 @@ li.item.over{border-color:var(--accent); box-shadow:0 -3px 0 var(--accent)}
 .clock{font-size:26px; font-weight:800; font-variant-numeric:tabular-nums; min-width:76px; text-align:right}
 .clock.up{color:var(--warn)}
 .bar .btn{height:44px; font-size:15px; padding:0 14px}
+.bar .btn:disabled{opacity:.35; cursor:default}
 .progress{height:4px; background:var(--line)}
 .progress div{height:100%; background:var(--accent); width:0}
 .bar.done{background:#fff4d6}
@@ -85,6 +86,7 @@ iframe{flex:1; border:0; width:100%; background:var(--bg)}
   <div class="bar" id="bar">
     <div class="what"><b id="pName"></b><span id="pStep"></span></div>
     <div class="clock" id="pClock">0:00</div>
+    <button class="btn" id="pPrev" aria-label="Back to the previous trainer" title="Back to the previous trainer">◂ Back</button>
     <button class="btn" id="pPause">❚❚</button>
     <button class="btn" id="pFs" aria-label="Full screen" title="Full screen">⛶</button>
     <button class="btn next" id="pNext">Next ▸</button>
@@ -185,6 +187,7 @@ function show(){
   $("pName").textContent = a.name;
   $("pStep").textContent = (step + 1) + " of " + items.length + (step + 1 < items.length ? " · next: " + APP[items[step + 1].app].name : " · last one");
   $("pNext").textContent = step + 1 < items.length ? "Next ▸" : "Finish ✓";
+  $("pNext").hidden = false; $("pPause").hidden = false; $("pPrev").disabled = step === 0;
   left = it.mins * 60; chimed = false; paused = false; $("pPause").textContent = "❚❚";
   $("bar").classList.remove("done");
   $("finished").hidden = true; $("frame").hidden = false;
@@ -234,17 +237,26 @@ async function start(){
   step = 0; startedAt = Date.now();
   $("builder").hidden = true; $("player").hidden = false;
   show();
-  clearInterval(timer);
-  timer = setInterval(() => { if (!paused) { left -= 1; tick(); } }, 1000);
+  runTimer();
+}
+/* Back: from a trainer to the one before it (its timer starts again), or from "Routine done" to the last one. */
+function prev(){
+  if (!$("finished").hidden) { show(); runTimer(); return; }
+  if (step > 0) { step--; show(); }
 }
 function stop(){
   clearInterval(timer); timer = null; exitFs();
   $("frame").src = "about:blank";
   $("player").hidden = true; $("builder").hidden = false;
 }
+function runTimer(){
+  clearInterval(timer);
+  timer = setInterval(() => { if (!paused) { left -= 1; tick(); } }, 1000);
+}
 function next(){
   if (step + 1 < items.length) { step++; show(); return; }
   clearInterval(timer); timer = null;
+  $("pNext").hidden = true; $("pPause").hidden = true; $("pPrev").disabled = false;
   $("frame").src = "about:blank"; $("frame").hidden = true; $("finished").hidden = false;
   $("bar").classList.remove("done");
   $("pName").textContent = "Done"; $("pStep").textContent = ""; $("pClock").textContent = ""; $("pProg").style.width = "100%";
@@ -255,7 +267,7 @@ function next(){
 const playerEl = $("player"), fsBtn = $("pFs");
 const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
 const isFs = () => fsEl() === playerEl || playerEl.classList.contains("pfs");
-function syncFs(){ const on = isFs(); fsBtn.textContent = on ? "✕ ⛶" : "⛶"; fsBtn.setAttribute("aria-label", on ? "Exit full screen" : "Full screen"); fsBtn.title = on ? "Exit full screen" : "Full screen"; }
+function syncFs(){ const on = isFs(); tellFrame(); fsBtn.textContent = on ? "✕ ⛶" : "⛶"; fsBtn.setAttribute("aria-label", on ? "Exit full screen" : "Full screen"); fsBtn.title = on ? "Exit full screen" : "Full screen"; }
 function exitFs(){
   playerEl.classList.remove("pfs");
   if (fsEl()) { const ex = document.exitFullscreen || document.webkitExitFullscreen; try { const p = ex.call(document); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
@@ -269,9 +281,19 @@ fsBtn.onclick = () => {
   if (!req) { fallback(); return; }
   try { const p = req.call(playerEl); if (p && p.catch) p.catch(fallback); } catch (e) { fallback(); }
 };
+/* the trainer inside follows this full screen instead of doing its own (shared/routine-fs.js) */
+function tellFrame(){ try { $("frame").contentWindow.postMessage({ routineFs: isFs() }, location.origin); } catch (e) {} }
+$("frame").addEventListener("load", tellFrame);
+window.addEventListener("message", e => {
+  if (e.origin !== location.origin || !e.data || e.source !== $("frame").contentWindow) return;
+  if (e.data.routineFsToggle) fsBtn.onclick();
+  else if (e.data.routineFsAsk) tellFrame();
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && playerEl.classList.contains("pfs")) exitFs(); });
 document.addEventListener("fullscreenchange", syncFs); document.addEventListener("webkitfullscreenchange", syncFs);
 $("startBtn").onclick = start;
 $("pNext").onclick = next;
+$("pPrev").onclick = prev;
 $("pStop").onclick = () => { if (confirm("Stop the routine?")) stop(); };
 $("pPause").onclick = () => { paused = !paused; $("pPause").textContent = paused ? "▶" : "❚❚"; };
 $("finBack").onclick = stop;

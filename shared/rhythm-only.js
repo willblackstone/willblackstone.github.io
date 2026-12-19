@@ -10,7 +10,9 @@
    RhythmOnly.source(ac, input, dest, { sampleRate, blend }) -> AudioBufferSourceNode
      A drop-in for createBufferSource: connects itself to dest, and start()/stop() also drive the
      band-passed noise copy. blend 0..100 (0 = original, 100 = rhythm only); default from the
-     saved mode and Blend setting.
+     saved mode and Blend setting. The take is levelled first: whatever the mic level, it plays
+     back peaking at LEVEL (about -10 dB), so a quiet take is as loud as a strong one, with room
+     for the trainer's own volume boost before it clips.
    RhythmOnly.mountControls(container, { onChange, mode })
      Adds the Original | Rhythm only switch (unless mode: false) and a ⚙ button that opens
      Blend / Attack / Release / Gate. Settings are saved and shared by every trainer. */
@@ -90,11 +92,22 @@ function asBuffer(ac, input, sr){
   return b;
 }
 
+const LEVEL = 0.3, MAX_BOOST = 40, peaks = new WeakMap();
+function levelGain(input){
+  let g = peaks.get(input);
+  if (g == null) {
+    const x = toMono(input); let pk = 0;
+    for (let i = 0; i < x.length; i++) { const v = x[i] < 0 ? -x[i] : x[i]; if (v > pk) pk = v; }
+    g = pk > 0 ? Math.min(MAX_BOOST, LEVEL / pk) : 1; peaks.set(input, g);
+  }
+  return g;
+}
 function currentBlend(){ return S.mode === "rhythm" ? S.blend : 0; }
 function source(ac, input, dest, opts = {}){
   const sr = opts.sampleRate || input.sampleRate || ac.sampleRate;
   const b = Math.max(0, Math.min(100, opts.blend != null ? opts.blend : currentBlend())) / 100;
   const s = ac.createBufferSource(); s.buffer = asBuffer(ac, input, sr);
+  const lv = ac.createGain(); lv.gain.value = levelGain(input); lv.connect(dest); dest = lv;
   const go = ac.createGain(); go.gain.value = b >= 1 ? 0 : Math.cos(b * Math.PI / 2);
   s.connect(go); go.connect(dest);
   if (b > 0) {

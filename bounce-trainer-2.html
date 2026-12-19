@@ -24,6 +24,7 @@ h1 .v{display:inline-block;background:var(--ink);color:var(--bg);border-radius:7
 #stage{position:relative;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;aspect-ratio:16/9;max-height:74vh;width:100%;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #stage:fullscreen{border:0;border-radius:0;max-height:none;aspect-ratio:auto;width:100vw;height:100vh}
+#stage.pfs{position:fixed;inset:0;z-index:50;border:0;border-radius:0;max-height:none;aspect-ratio:auto;width:100%;height:100%}
 #stage:-webkit-full-screen{border:0;border-radius:0;max-height:none;aspect-ratio:auto;width:100vw;height:100vh}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0 10px}
 button{font:inherit;color:inherit;border:1px solid var(--line);background:var(--card);border-radius:8px;min-height:44px;padding:0 16px;cursor:pointer}
@@ -98,6 +99,7 @@ kbd{font:600 13px ui-monospace,monospace;border:1px solid var(--line);border-bot
 @media(max-width:600px){#stage{aspect-ratio:4/3}#stats{width:100%;margin-left:0}.lvl{flex:1 1 100%}.lvl select{flex:1;max-width:none}}
 </style>
 <script src="shared/audio-session.js"></script>
+<script src="shared/routine-fs.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -775,8 +777,11 @@ const goBtn=$('go');
 goBtn.addEventListener('click',toggle);
 stage.addEventListener('click',toggle);
 const fsOK=!!(stage.requestFullscreen||stage.webkitRequestFullscreen);
-if(!fsOK)$('fs').classList.add('hide');
-function fullscreen(){try{const d=document;if(d.fullscreenElement||d.webkitFullscreenElement)(d.exitFullscreen||d.webkitExitFullscreen).call(d);
+const RFS=window.RoutineFS&&window.RoutineFS.framed?window.RoutineFS:null;
+if(!fsOK&&!RFS)$('fs').classList.add('hide');
+// inside the Routine: one full screen for the routine and this trainer; the stage fills the frame while it's on
+if(RFS)RFS.onChange(on=>{stage.classList.toggle('pfs',on);$('fs').textContent=on?'Exit full screen':'Full screen'});
+function fullscreen(){if(RFS){RFS.toggle();return}try{const d=document;if(d.fullscreenElement||d.webkitFullscreenElement)(d.exitFullscreen||d.webkitExitFullscreen).call(d);
   else{const f=stage.requestFullscreen||stage.webkitRequestFullscreen;if(f){const p=f.call(stage);if(p&&p.catch)p.catch(()=>{})}}}catch(e){}}
 $('fs').addEventListener('click',fullscreen);
 $('listenBtn').addEventListener('click',toggleListen);

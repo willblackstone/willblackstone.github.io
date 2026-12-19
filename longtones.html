@@ -24,6 +24,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 <script src="shared/audio-session.js" data-playback></script>
+<script src="shared/routine-fs.js"></script>
 </head>
 <body>
 
@@ -218,13 +219,17 @@ const b=$('fs'),el=stage;
 const isFs=()=>document.fullscreenElement===el||document.webkitFullscreenElement===el||el.classList.contains('pfs');
 const sync=()=>{const on=isFs();b.textContent=on?'✕ Exit full screen':'⛶ Full screen';b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'Exit full screen':'Enter full screen');document.body.classList.toggle('pfs-on',el.classList.contains('pfs'))};
 const req=el.requestFullscreen||el.webkitRequestFullscreen,ex=document.exitFullscreen||document.webkitExitFullscreen;
+const R=window.RoutineFS;
+// inside the Routine: one full screen for the routine and this trainer, so ask the routine and fill the frame when it's on
+if(R&&R.framed)R.onChange(on=>{el.classList.toggle('pfs',on);sync()});
 b.addEventListener('click',()=>{b.blur();
+  if(R&&R.framed){R.toggle();return}
   if(isFs()){if(el.classList.contains('pfs'))el.classList.remove('pfs');else ex.call(document);sync();return}
   if(req){Promise.resolve(req.call(el)).catch(()=>{el.classList.add('pfs');sync()})}
   else{el.classList.add('pfs');sync()}
 });
 document.addEventListener('fullscreenchange',sync);document.addEventListener('webkitfullscreenchange',sync);
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&el.classList.contains('pfs')){el.classList.remove('pfs');sync()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&el.classList.contains('pfs')){if(R&&R.framed){R.toggle();return}el.classList.remove('pfs');sync()}});
 }
 let ctx=null,master=null,nodes=[],phase='idle',plan=null,restUntil=0,wl=null;
 const SYL={2:['4','&'],3:['4','trip','let'],4:['4','e','&','a']};
