@@ -202,7 +202,7 @@ input[type=number]{width:84px}
     <p class="small-note" id="tagNote">Tags for this change describe what you heard. They aren't scored.</p>
     <div class="controls">
       <button class="btn next" id="saveBtn">Save &amp; next ▸</button>
-      <button class="btn" id="repeatBtn" title="Log this rep, then play the same phrase again">Save &amp; repeat ↻</button>
+      <button class="btn" id="repeatBtn" title="Log this rep and keep the same phrase for the next one">Save &amp; repeat ↻</button>
       <button class="btn small" id="redoBtn">Redo (don't log)</button>
     </div>
   </div>
@@ -1010,10 +1010,10 @@ $("saveBtn").addEventListener("click", () => {
   saveRep(); stopPlayback(); $("review").hidden = true; rep = null; pairIdx++;
   newPhrase(); toast("Logged. Same level: press Start, or change it above.");
 });
-// Stay on one phrase: log the rep with its feedback, then go straight into the same phrase again.
+// Stay on one phrase: log the rep with its feedback, keep the same phrase and wait for Start.
 $("repeatBtn").addEventListener("click", () => {
   saveRep(); stopPlayback(); $("review").hidden = true; rep = null;
-  renderTimelineBar(phrase); toast("Logged. Same phrase again."); startRep();
+  renderTimelineBar(phrase); setStatus("Ready"); toast("Logged. Same phrase: press Start when you're ready.");
 });
 $("redoBtn").addEventListener("click", () => { stopPlayback(); $("review").hidden = true; rep = null; renderTimelineBar(phrase); setStatus("Ready"); });
 $("endBtn").addEventListener("click", e => { e.preventDefault(); showSummary(); });

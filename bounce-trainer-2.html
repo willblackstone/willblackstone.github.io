@@ -778,9 +778,9 @@ goBtn.addEventListener('click',toggle);
 stage.addEventListener('click',toggle);
 const fsOK=!!(stage.requestFullscreen||stage.webkitRequestFullscreen);
 const RFS=window.RoutineFS&&window.RoutineFS.framed?window.RoutineFS:null;
-if(!fsOK&&!RFS)$('fs').classList.add('hide');
+if(!fsOK||RFS)$('fs').classList.add('hide'); // in the Routine, its own full screen button is the only one
 // inside the Routine: one full screen for the routine and this trainer; the stage fills the frame while it's on
-if(RFS)RFS.onChange(on=>{stage.classList.toggle('pfs',on);$('fs').textContent=on?'Exit full screen':'Full screen'});
+if(RFS)RFS.onChange(on=>stage.classList.toggle('pfs',on));
 function fullscreen(){if(RFS){RFS.toggle();return}try{const d=document;if(d.fullscreenElement||d.webkitFullscreenElement)(d.exitFullscreen||d.webkitExitFullscreen).call(d);
   else{const f=stage.requestFullscreen||stage.webkitRequestFullscreen;if(f){const p=f.call(stage);if(p&&p.catch)p.catch(()=>{})}}}catch(e){}}
 $('fs').addEventListener('click',fullscreen);

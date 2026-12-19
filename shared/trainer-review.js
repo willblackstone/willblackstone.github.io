@@ -86,7 +86,8 @@ process(i){const c=i[0]&&i[0][0];if(this.on&&c){if(this.n===0)this.f=currentFram
 if(this.n>=2048-128){this.port.postMessage({f:this.f,d:this.b.slice(0,this.n)});this.n=0;}}return true}}
 registerProcessor('tr-rec',TR);`;
 const modules = new WeakMap();
-async function pcmRecorder(ac, stream){
+// opts.level: gain on the mic before it's recorded (the Mic level setting, used when Auto level is off); setLevel() changes it.
+async function pcmRecorder(ac, stream, opts = {}){
   let chunks = [], on = false, flushWait = null, node, setOn;
   const src = ac.createMediaStreamSource(stream);
   const sink = ac.createGain(); sink.gain.value = 0; sink.connect(ac.destination);
@@ -104,7 +105,8 @@ async function pcmRecorder(ac, stream){
     node.onaudioprocess = ev => { if (on) chunks.push({ f: Math.round(ac.currentTime * ac.sampleRate) - 2048, d: ev.inputBuffer.getChannelData(0).slice(0) }); };
     setOn = () => {};
   }
-  src.connect(node); node.connect(sink);
+  const lv = ac.createGain(); lv.gain.value = opts.level || 1;
+  src.connect(lv); lv.connect(node); node.connect(sink);
   const assemble = () => {
     if (!chunks.length) return null;
     const f0 = chunks[0].f, last = chunks[chunks.length - 1];
@@ -114,6 +116,7 @@ async function pcmRecorder(ac, stream){
   };
   return {
     get on(){ return on; },
+    setLevel(v){ lv.gain.value = v || 1; },
     start(){ chunks = []; on = true; setOn(true); },
     stop(){
       on = false;
@@ -123,7 +126,7 @@ async function pcmRecorder(ac, stream){
         setTimeout(() => { if (flushWait === done) { flushWait = null; done(); } }, 300); // fallback path never replies
       });
     },
-    close(){ try { src.disconnect(); node.disconnect(); sink.disconnect(); } catch (e) {} }
+    close(){ try { src.disconnect(); lv.disconnect(); node.disconnect(); sink.disconnect(); } catch (e) {} }
   };
 }
 // Output + input latency, in seconds, from what the browser reports.

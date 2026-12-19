@@ -85,6 +85,7 @@ main{flex:1; display:flex; flex-direction:column; align-items:center; padding:0 
 .btn.stop{background:var(--warn); border-color:var(--warn); color:#fff; min-width:150px}
 .btn.next{background:var(--play); border-color:var(--play); color:#1c1b19}
 .btn[hidden]{display:none}
+#micLevelRow[hidden]{display:none}
 .meta{display:flex; justify-content:center; gap:18px; font-size:13px; color:var(--muted)}
 
 /* Settings drawer */
@@ -283,6 +284,7 @@ input[type=range]{width:150px; accent-color:var(--accent)}
       <div class="row"><label class="lab" for="sReview">Review after each note<span class="hint">Records each note, then waits while you listen back (slowed down if you like), rate how much of the start you were listening to and tag what you heard. Off = no interruptions.</span></label><label class="switch"><input type="checkbox" id="sReview"><span></span></label></div>
       <div class="row"><label class="lab" for="sAutoReplay">Auto-replay<span class="hint">Plays each recording back as soon as the note ends</span></label><label class="switch"><input type="checkbox" id="sAutoReplay"><span></span></label></div>
       <div class="row"><label class="lab" for="sAutoLevel">Auto level<span class="hint">Lets the browser turn the mic down for loud playing so recordings don't clip. If they still distort, lower the input level in your computer's sound settings. On iPad this can make the app's sounds quieter: turn it off if the click and reference sound faint</span></label><label class="switch"><input type="checkbox" id="sAutoLevel"><span></span></label></div>
+      <div class="row" id="micLevelRow"><label class="lab" for="sMicLevel">Mic level <output id="micLevelOut"></output><span class="hint">Auto level is off, so set how loud your recordings are. Playback follows this level</span></label><input type="range" id="sMicLevel" min="0.5" max="8" step="0.25"></div>
     </div>
 
     <div class="group">
@@ -373,7 +375,7 @@ const DEFAULTS = {
   tempo: 72, pattern: "4ea", bars: 1,
   inst: "bb-tpt", lo: 60, hi: 72, acc: false, contrast: -4,
   dyn: ["mp","mf"], len: ["16","8","q","h","w"], art: ["plain","stacc","accent","tenuto"],
-  ref: true, refLen: "short", refVol: 0.5, playVol: 0.67, clickVol: 0.8, clickSound: "noise", rec: false, autoReplay: false, autoLevel: true, review: false, visualise: false
+  ref: true, refLen: "short", refVol: 0.5, playVol: 0.67, clickVol: 0.8, clickSound: "noise", rec: false, autoReplay: false, autoLevel: true, micLevel: 2, review: false, visualise: false
 };
 
 /* ---------------- Settings ---------------- */
@@ -569,9 +571,11 @@ function playRef(n, t){
 let micStream = null, lastRecBlob = null, recorder = null, replaySrc = null, replayPromise = null, recDone = null;
 // Raw PCM recorder for the review (no decoding needed); MediaRecorder still serves the replay button.
 let pcm = null, pcmDone = null, pcmResolve = null, lastTake = null, lastEntry = 0, lastClicks = [];
+// Mic level: only when Auto level is off (the browser sets the level otherwise)
+function micLevel(){ return S.autoLevel ? 1 : (S.micLevel || 2); }
 async function ensurePcm(){
   if (pcm || !micStream || !S.review) return;
-  try { pcm = await TrainerReview.pcmRecorder(ac, micStream); } catch (e) { pcm = null; }
+  try { pcm = await TrainerReview.pcmRecorder(ac, micStream, { level: micLevel() }); } catch (e) { pcm = null; }
 }
 async function ensureMic(){
   if (micStream) { await ensurePcm(); return true; }
@@ -616,9 +620,10 @@ function playLast(){
     .then(ab => new Promise((res, rej) => ac.decodeAudioData(ab, res, rej))))
     .then(buf => new Promise(res => {
       const pg = ac.createGain(); pg.gain.value = (S.playVol == null ? 0.67 : S.playVol) * 3; // up to 3x boost over master
+      if (!lastTake && !S.autoLevel) pg.gain.value *= micLevel(); // the MediaRecorder take didn't go through the Mic level
       pg.connect(master);
       // follows the review's Original / Rhythm only switch; that switch only shows with the review on
-      const src = RhythmOnly.source(ac, buf, pg, S.review ? {} : { blend: 0 });
+      const src = RhythmOnly.source(ac, buf, pg, { level: !!S.autoLevel, ...(S.review ? {} : { blend: 0 }) });
       src.onended = res; replaySrc = src; src.start();
     }))
     .catch(() => {})
@@ -983,7 +988,7 @@ function rvPlayLoop(){
   const go = () => {
     const pg = ac.createGain(); pg.gain.value = (S.playVol == null ? 0.67 : S.playVol) * 3; // same playback volume as Replay
     pg.connect(master);
-    const s = RhythmOnly.source(ac, x, pg, { sampleRate: rv.sr });
+    const s = RhythmOnly.source(ac, x, pg, { sampleRate: rv.sr, level: !!S.autoLevel });
     rvSrc = s; rvStart = ac.currentTime + 0.03; s.start(rvStart);
     s.onended = () => { rvSrc = null; if (rvPlaying && rvLoopOn) rvTimer = setTimeout(go, 500); else { rvPlaying = false; $("rvPlay").textContent = "▶ Play"; } };
   };
@@ -1138,6 +1143,8 @@ function syncUI(){
   $("sVisualise").checked = !!S.visualise;
   $("sReview").checked = !!S.review;
   $("sAutoLevel").checked = !!S.autoLevel;
+  $("micLevelRow").hidden = !!S.autoLevel;
+  $("sMicLevel").value = S.micLevel || 2; $("micLevelOut").textContent = (S.micLevel || 2) + "×";
   document.querySelectorAll("#dynToggles .tog").forEach(b => b.classList.toggle("on", S.dyn.includes(b.dataset.id)));
   document.querySelectorAll("#lenToggles .tog").forEach(b => b.classList.toggle("on", S.len.includes(b.dataset.id)));
   document.querySelectorAll("#artToggles .tog").forEach(b => b.classList.toggle("on", S.art.includes(b.dataset.id)));
@@ -1187,6 +1194,7 @@ $("sReview").addEventListener("change", e => {
   if (!S.review && pcm) { pcm.close(); pcm = null; }
   if (!recOn() && !running) releaseMic();
 });
+$("sMicLevel").addEventListener("input", e => { S.micLevel = Number(e.target.value); commit(); if (pcm) pcm.setLevel(micLevel()); });
 $("sAutoLevel").addEventListener("change", e => {
   S.autoLevel = e.target.checked; commit();
   // re-open the mic with the new setting

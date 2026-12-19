@@ -12,7 +12,8 @@
      band-passed noise copy. blend 0..100 (0 = original, 100 = rhythm only); default from the
      saved mode and Blend setting. The take is levelled first: whatever the mic level, it plays
      back peaking at LEVEL (about -10 dB), so a quiet take is as loud as a strong one, with room
-     for the trainer's own volume boost before it clips.
+     for the trainer's own volume boost before it clips. Pass level: false to play it as recorded
+     (a trainer whose Mic level the player sets by hand).
    RhythmOnly.mountControls(container, { onChange, mode })
      Adds the Original | Rhythm only switch (unless mode: false) and a ⚙ button that opens
      Blend / Attack / Release / Gate. Settings are saved and shared by every trainer. */
@@ -107,7 +108,7 @@ function source(ac, input, dest, opts = {}){
   const sr = opts.sampleRate || input.sampleRate || ac.sampleRate;
   const b = Math.max(0, Math.min(100, opts.blend != null ? opts.blend : currentBlend())) / 100;
   const s = ac.createBufferSource(); s.buffer = asBuffer(ac, input, sr);
-  const lv = ac.createGain(); lv.gain.value = levelGain(input); lv.connect(dest); dest = lv;
+  const lv = ac.createGain(); lv.gain.value = opts.level === false ? 1 : levelGain(input); lv.connect(dest); dest = lv;
   const go = ac.createGain(); go.gain.value = b >= 1 ? 0 : Math.cos(b * Math.PI / 2);
   s.connect(go); go.connect(dest);
   if (b > 0) {
