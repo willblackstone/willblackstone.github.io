@@ -1,8 +1,15 @@
-# Bounce Articulation Trainer 2
+# Bounce Articulation Trainer
 
 `bounce-trainer-2.html`: the same idea as the original (`bouncetrainerREADME.md`), still in one file. Play your note **the instant the ball hits the floor**. Everything in that README about the vibe and principles still holds. It's not a reaction game. Physics is real, the stage stays clear, launches never repeat, and every cue can be removed.
 
 v2 adds a path for beginners and builds most of the original's "Ideas for later". Every addition was chosen to serve the original aim: hear the note before you play it, and let the attack land with the ball.
+
+## The look of the stage
+
+- **Room:** a softly lit wall and a floor with some depth, painted once per size by `paintRoom()` and copied in each frame.
+- **Landing:** the ball follows its simulated path straight through the bounce. `squash()` flattens it by up to 12% at impact and rounds it out over 80 ms (simulated). Don't add a pause at the floor: it was tried, and looked like the ball was sticking.
+- **Ball:** shaded, with a seam so spin shows. `spinAt()` ties spin to distance travelled, ending in true rolling.
+- **Shadow:** wide, pale and blurred when the ball is high; small, dark and sharp at the floor.
 
 ## What's new
 

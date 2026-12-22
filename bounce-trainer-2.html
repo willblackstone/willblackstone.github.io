@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Bounce Articulation Trainer 2</title>
+<title>Bounce Articulation Trainer</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,400;0,600;0,800;1,400&display=swap">
 <style>
 /* VOICE: a calm, practical practice-room tool. Nothing between the player and the ball
    IDEA: a lab demonstration rig (chute, floor, ball) set up on a white bench
-   PICTURE: the live stage itself, large, white, black ball, red impact flash
-   COLOUR and TYPE: white stage, ink black, one red accent for impacts; Archivo throughout
+   PICTURE: the live stage itself, a softly lit studio, large, black ball, red impact flash
+   COLOUR and TYPE: warm off-white stage, ink black, one red accent for impacts; Archivo throughout
    LAYOUT: modest title, stage full width, transport bar with level stepper, a "notice" line, settings grouped below */
 :root{color-scheme:light dark;--bg:light-dark(#f3f3f1,#131313);--ink:light-dark(#111,#eee);--mut:light-dark(#666,#a5a5a5);--card:light-dark(#fff,#1d1d1d);--line:light-dark(#dcdcd8,#333);--acc:#e3120b;--seg:light-dark(#ececea,#2a2a2a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -440,7 +440,18 @@ function makeLaunch(){
 const stage=$('stage'),cv=$('cv'),cx=cv.getContext('2d');
 let cw=0,ch=0,dpr=1,SC=100,floorY=0,visH=3;
 function resize(){dpr=window.devicePixelRatio||1;cw=stage.clientWidth;ch=stage.clientHeight;cv.width=cw*dpr;cv.height=ch*dpr;
-  SC=cw/WW;floorY=ch-Math.max(ch*0.08,24);visH=floorY/SC}
+  SC=cw/WW;floorY=ch-Math.max(ch*0.08,24);visH=floorY/SC;paintRoom()}
+// the room (wall, floor, light) never moves, so it's painted once per size and copied in each frame
+const room=document.createElement('canvas');
+function paintRoom(){
+  room.width=Math.max(1,cv.width);room.height=Math.max(1,cv.height);
+  const c=room.getContext('2d'),r=R*SC,back=floorY-r*1.2;c.setTransform(dpr,0,0,dpr,0,0);
+  let g=c.createRadialGradient(cw*0.42,ch*0.2,0,cw*0.42,ch*0.2,cw*0.75);        // a pool of light on the wall
+  g.addColorStop(0,'#fffdf8');g.addColorStop(0.5,'#f7f3ea');g.addColorStop(1,'#e4dccd');c.fillStyle=g;c.fillRect(0,0,cw,back);
+  g=c.createLinearGradient(0,back-r*3,0,back);g.addColorStop(0,'rgba(90,72,45,0)');g.addColorStop(1,'rgba(90,72,45,.09)');c.fillStyle=g;c.fillRect(0,back-r*3,cw,r*3);
+  g=c.createLinearGradient(0,back,0,ch);g.addColorStop(0,'#d3c8b5');g.addColorStop(0.35,'#e2d9c8');g.addColorStop(1,'#efe8da');c.fillStyle=g;c.fillRect(0,back,cw,ch-back);
+  g=c.createLinearGradient(0,0,cw,0);g.addColorStop(0,'rgba(90,72,45,.10)');g.addColorStop(0.42,'rgba(255,255,255,.18)');g.addColorStop(1,'rgba(90,72,45,.14)');c.fillStyle=g;c.fillRect(0,back,cw,ch-back);
+}
 const ro=new ResizeObserver(resize);ro.observe(stage);resize();
 const PX=x=>x*SC, PY=y=>floorY-y*SC;
 
@@ -574,23 +585,51 @@ function schedule(){
 function posAt(L,tau){let i=tau/DT;if(i<0)i=0;const n=L.xs.length-1;if(i>=n)return[L.xs[n],L.ys[n]];const k=i|0,f=i-k;
   return[L.xs[k]+(L.xs[k+1]-L.xs[k])*f,L.ys[k]+(L.ys[k+1]-L.ys[k])*f]}
 
+// ---------- how the ball looks (drawing only: impact times always come from the simulation) ----------
+// The ball always follows its true path, with no pause at the floor: any hold there looks like sticking next to the smooth flight.
+// It's only slightly flattened at impact, and rounds out again as it rises. Returns the vertical scale.
+function squash(L,tau){
+  let i=L.ev.length-1;while(i>=0&&L.ev[i].t>tau)i--;
+  if(i<0)return 1;
+  const u=(tau-L.ev[i].t)/0.08;return u>=1?1:1-0.12*Math.min(1,L.ev[i].v/6.5)*(1-u)*(1-u)}
+// spin follows the distance travelled: slow off the chute, faster as each bounce grips the floor, true rolling at the end
+function spinAt(L,tau,x){
+  if(!L.spin){let phi=0,x0=L.xs[0],g=0.2;L.spin=[{t:-1,x:x0,phi,g}];
+    L.ev.forEach((e,i)=>{phi+=g*(e.x-x0)/R;x0=e.x;g=i===L.ev.length-1?1:Math.min(1,0.5+0.15*i);L.spin.push({t:e.t,x:x0,phi,g})})}
+  let i=L.spin.length-1;while(i&&L.spin[i].t>tau)i--;
+  const s=L.spin[i];return s.phi+s.g*(x-s.x)/R}
+const SKIN={ink:['#77716a','#2b2927','#0d0c0b','rgba(255,255,255,.62)'],hot:['#ff7a68','#e3120b','#a90a05','rgba(255,255,255,.7)'],grey:['#eeeae2','#c6c1b7','#a09a8f','rgba(255,255,255,.75)']};
+function paintBall(X,Y,r,phi,skin,sy=1,seam=1){
+  const c=SKIN[skin];cx.save();cx.translate(X,Y);cx.scale(1/Math.sqrt(sy),sy);
+  const g=cx.createRadialGradient(-r*0.36,-r*0.44,r*0.04,-r*0.12,-r*0.16,r*1.18);g.addColorStop(0,c[0]);g.addColorStop(0.45,c[1]);g.addColorStop(1,c[2]);
+  cx.fillStyle=g;cx.beginPath();cx.arc(0,0,r,0,7);cx.fill();
+  cx.save();cx.clip();cx.rotate(phi);cx.globalAlpha*=seam;cx.strokeStyle=c[3];cx.lineWidth=Math.max(1.2,r*0.11);
+  cx.beginPath();cx.arc(-r*1.25,0,r*0.95,-1.2,1.2);cx.stroke();cx.beginPath();cx.arc(r*1.25,0,r*0.95,Math.PI-1.2,Math.PI+1.2);cx.stroke();cx.restore();
+  cx.restore()}
+// high ball: wide, pale and blurred. Near the floor: small, dark and sharp.
+function paintShadow(X,h,r){
+  const k=Math.min(1,Math.max(0,h)/2.6),q=Math.sqrt(k),rx=r*(1.25+1.2*k),a=0.76-0.44*q,core=0.72*(1-q);
+  cx.save();cx.translate(X,floorY);cx.scale(1,0.36);const g=cx.createRadialGradient(0,0,0,0,0,rx);
+  g.addColorStop(0,`rgba(38,28,16,${a})`);g.addColorStop(core,`rgba(38,28,16,${a})`);g.addColorStop(core+(1-core)*0.5,`rgba(38,28,16,${a*0.42})`);g.addColorStop(1,'rgba(38,28,16,0)');
+  cx.fillStyle=g;cx.beginPath();cx.arc(0,0,rx,0,7);cx.fill();cx.restore()}
+
 const RED='#e3120b',red=a=>`rgba(227,18,11,${a})`;
 function draw(){
-  cx.setTransform(dpr,0,0,dpr,0,0);cx.fillStyle='#fff';cx.fillRect(0,0,cw,ch);
-  const r=R*SC,ft=Math.max(3,r*0.14),fs=Math.max(13,Math.min(20,cw/55)),hw=HOLEW*SC;
-  cx.fillStyle='#f5f5f2';cx.fillRect(0,floorY,cw,ch-floorY);            // the ground below the floor line
+  cx.setTransform(dpr,0,0,dpr,0,0);cx.drawImage(room,0,0,cw,ch);
+  const r=R*SC,ft=Math.max(2.5,r*0.12),fs=Math.max(13,Math.min(20,cw/55)),hw=HOLEW*SC,hry=r*0.36;
   // holes for "land and hold": they appear as soon as their ball is loaded, so the release is telegraphed too
   const holes=[];
   if(pending&&pending.L.hole!=null&&sim>=pending.aimAt-0.01)holes.push(pending.L.hole);
   for(const b of balls)if(b.hole!=null)holes.push(b.hole);
-  for(const h of holes){const g=cx.createLinearGradient(0,floorY,0,ch);g.addColorStop(0,'#3a3a37');g.addColorStop(1,'rgba(245,245,242,0)');cx.fillStyle=g;cx.fillRect(PX(h)-hw/2,floorY,hw,ch-floorY)}
+  for(const h of holes){const g=cx.createLinearGradient(0,floorY-hry*2,0,floorY);g.addColorStop(0,'#0f0c08');g.addColorStop(1,'#4a4136');   // front lip sits on the floor line, so the ball is gone exactly when the note ends
+    cx.fillStyle=g;cx.beginPath();cx.ellipse(PX(h),floorY-hry,hw/2,hry,0,0,7);cx.fill()}
   // stand + chute
   cx.strokeStyle='#111';cx.lineWidth=Math.max(2,r*0.18);cx.lineCap='round';
   cx.beginPath();cx.moveTo(PX(pvx())-r*1.5,floorY);cx.lineTo(PX(pvx()),PY(PIV.y));cx.lineTo(PX(pvx())+r*1.5,floorY);cx.stroke();
   const th=chute.a*Math.PI/180;
   cx.save();cx.translate(PX(pvx()),PY(PIV.y));cx.rotate(-th);
   const tw=r*2.7,tl=(CL+0.02)*SC,bk=BACK*SC;
-  cx.fillStyle='#ecece9';cx.fillRect(-bk,-tw/2,tl+bk,tw);
+  cx.fillStyle='#ece6da';cx.fillRect(-bk,-tw/2,tl+bk,tw);
   cx.strokeStyle='#111';cx.lineWidth=Math.max(2,r*0.16);cx.lineJoin='round';
   cx.beginPath();cx.moveTo(tl,-tw/2);cx.lineTo(-bk,-tw/2);cx.lineTo(-bk,tw/2);cx.lineTo(tl,tw/2);cx.stroke();
   cx.lineWidth=Math.max(3,r*0.26);cx.beginPath();cx.moveTo(tl,-tw/2-r*0.15);cx.lineTo(tl,-tw/2+r*0.12);cx.moveTo(tl,tw/2-r*0.12);cx.lineTo(tl,tw/2+r*0.15);cx.stroke();
@@ -599,19 +638,19 @@ function draw(){
   const label=(m,X,Y)=>{if(m==null||r<8)return;cx.fillStyle='#fff';cx.font=`800 ${Math.round(r*0.92)}px Archivo,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(nname(m),X,Y+r*0.06);cx.textBaseline='alphabetic'};
   // loaded ball
   if(pending&&sim>=pending.aimAt-0.01){const mx=pvx()+S0*Math.cos(th),my=PIV.y+S0*Math.sin(th);
-    cx.fillStyle='#111';cx.beginPath();cx.arc(PX(mx),PY(my),r,0,7);cx.fill();label(pending.note,PX(mx),PY(my))}
+    paintBall(PX(mx),PY(my),r,0,'ink',1,pending.note==null?1:0.3);label(pending.note,PX(mx),PY(my))}
   // floor, with gaps for holes
   cx.fillStyle='#111';
   let fx=0;for(const [a,b] of holes.map(h=>[PX(h)-hw/2,PX(h)+hw/2]).sort((p,q)=>p[0]-q[0])){if(a>fx)cx.fillRect(fx,floorY,a-fx,ft);fx=Math.max(fx,b)}
   if(fx<cw)cx.fillRect(fx,floorY,cw-fx,ft);
   // landing marks (a beginner's aid)
-  if(S.marker){cx.fillStyle='#a6a6a0';
+  if(S.marker){cx.fillStyle='#8d8474';
     const mark=x=>{const X=PX(x),y0=floorY+ft+3;cx.beginPath();cx.moveTo(X,y0);cx.lineTo(X-r*0.6,y0+r*0.85);cx.lineTo(X+r*0.6,y0+r*0.85);cx.closePath();cx.fill()};
     if(pending&&sim>=pending.aimAt-0.01)pending.L.ev.slice(0,noteLimit()).forEach(n=>mark(n.x));
     for(const b of balls){const tau=sim-b.t0;for(const n of b.notes)if(n.t>tau)mark(n.x)}}
   // balls
   for(const b of balls){
-    const tau=sim-b.t0,L=b.L,[x,y]=posAt(L,tau);
+    const tau=sim-b.t0,L=b.L,sy=squash(L,tau),[x,y]=posAt(L,tau);
     // visibility: which hop are we in, and is the ball hidden right now?
     let hidden=false;
     if(S.vis!=='always'&&!(b.grey!==null&&tau>b.grey)){
@@ -621,9 +660,8 @@ function draw(){
     }
     if(S.trail&&S.vis==='always'){cx.strokeStyle='rgba(0,0,0,.18)';cx.lineWidth=2;cx.setLineDash([3,6]);cx.beginPath();
       const n=Math.min(L.xs.length-1,Math.floor(tau/DT));for(let i=0;i<=n;i+=40){const X=PX(L.xs[i]),Y=PY(L.ys[i]);i?cx.lineTo(X,Y):cx.moveTo(X,Y)}cx.stroke();cx.setLineDash([])}
-    if((S.shadow||S.vis==='shadow')&&x>-R&&x<WW+R&&y>=R-0.001){const h=Math.max(0,y-R),k=Math.min(h/3.5,1);
-      cx.fillStyle=`rgba(0,0,0,${0.62-0.4*k})`;
-      cx.beginPath();cx.ellipse(PX(x),floorY-1,r*(1.35-k*0.55),Math.max(3,r*0.34*(1-k*0.4)),0,0,7);cx.fill()}
+    const yd=y-R*(1-sy),Y=PY(yd);   // the underside stays on the true path
+    if((S.shadow||S.vis==='shadow')&&x>-3*R&&x<WW+3*R&&y>=R-0.001)paintShadow(PX(x),yd-R*sy,r);
     // held note: a red line runs along the floor while the ball rolls, and the hole flashes as it drops
     if(L.rel>0&&b.notes.length){const n0=b.notes[0];
       if(tau>n0.t){const a=tau<L.rel?1:Math.max(0,1-(tau-L.rel)/S.speed/0.5),xe=Math.min(tau<L.rel?x:b.hole,b.hole-HOLEW/2);
@@ -631,20 +669,26 @@ function draw(){
       const age=(tau-L.rel)/S.speed;
       if(age>=0&&age<0.35){cx.strokeStyle=red(1-age/0.35);cx.lineWidth=Math.max(2,r*0.2);cx.beginPath();cx.arc(PX(b.hole),floorY,r*(0.9+age*5),Math.PI,0);cx.stroke()}}
     // impact flashes; their size follows the impact speed, so a run of bounces dies away
-    let hot=false;
+    let hot=false,warm=0;
     for(const n of b.notes){const age=(tau-n.t)/S.speed;if(age<0||age>0.35)continue;const a=1-age/0.35,kv=Math.min(1.3,Math.max(0.45,n.v/5));
       if(age<0.07)hot=true;
-      cx.strokeStyle=red(a);cx.lineWidth=Math.max(2.5,r*0.3*kv);cx.beginPath();cx.arc(PX(n.x),floorY,r*(1.2+age*9*kv),Math.PI,0);cx.stroke();
+      warm=Math.max(warm,Math.min(1,1-(age-0.07)/0.13));
+      cx.save();cx.translate(PX(n.x),floorY);cx.scale(1,0.26);const gr=r*(3+age*9)*kv,gl=cx.createRadialGradient(0,0,0,0,0,gr);   // glow on the floor
+      gl.addColorStop(0,red(0.55*a));gl.addColorStop(1,red(0));cx.fillStyle=gl;cx.beginPath();cx.arc(0,0,gr,0,7);cx.fill();cx.restore();
+      cx.strokeStyle=red(a);cx.lineWidth=Math.max(2.5,r*0.3*kv);cx.beginPath();cx.arc(PX(n.x),floorY,r*(1.7+age*9*kv),Math.PI,0);cx.stroke();
       if(age<0.15){cx.fillStyle=RED;cx.fillRect(PX(n.x)-r*2.2*kv,floorY,r*4.4*kv,Math.max(5,r*0.35))}}
     const fade=Math.min(1,Math.max(0,(b.end+0.35-tau)/0.35));
     const grey=b.grey!==null&&tau>b.grey+0.02;
-    const Y=PY(y);
     if(hidden&&!hot)continue;
-    cx.globalAlpha=fade;cx.fillStyle=hot?RED:grey?'#c4c4c0':'#111';
-    if(Y<-r){cx.beginPath();cx.moveTo(PX(x),4);cx.lineTo(PX(x)-r*0.6,4+r);cx.lineTo(PX(x)+r*0.6,4+r);cx.fill()}
-    else{cx.save();cx.beginPath();cx.rect(0,0,cw,floorY+0.5);cx.clip();   // the ball drops out of sight through the gap in the floor
-      
-      cx.beginPath();cx.arc(PX(x),Y,r,0,7);cx.fill();if(!hot)label(b.note,PX(x),Y);cx.restore()}
+    cx.globalAlpha=fade;const skin=grey?'grey':'ink';if(hidden)warm=1;
+    if(Y<-r){cx.fillStyle=skin==='grey'?'#b5afa3':'#111';cx.beginPath();cx.moveTo(PX(x),4);cx.lineTo(PX(x)-r*0.6,4+r);cx.lineTo(PX(x)+r*0.6,4+r);cx.fill()}
+    else{const phi=spinAt(L,tau,x),seam=b.note==null?1:0.3,lift=yd-R*sy;
+      if(y>=R-0.001&&lift<0.3){cx.save();cx.beginPath();cx.rect(0,floorY+ft,cw,ch);cx.clip();   // faint reflection in the floor
+        cx.globalAlpha=fade*0.13*(1-lift/0.3);paintBall(PX(x),2*floorY-Y+ft,r,-phi,hot?'hot':skin,sy,0);cx.restore()}
+      cx.save();cx.beginPath();cx.rect(0,0,cw,floorY+0.5);cx.clip();   // the ball drops out of sight behind the front lip of the hole
+      if(warm<1)paintBall(PX(x),Y,r,phi,skin,sy,seam);
+      if(warm>0){cx.globalAlpha=fade*warm;paintBall(PX(x),Y,r,phi,'hot',sy,seam);cx.globalAlpha=fade}   // the red cools off rather than snapping back
+      if(!hot)label(b.note,PX(x),Y);cx.restore()}
     cx.globalAlpha=1;
   }
   // listening results, written on the ground under each landing
@@ -654,14 +698,14 @@ function draw(){
     cx.textBaseline='alphabetic'}
   // top left: launch values, then the note and image word for the ball that's coming
   let ty=10;
-  if(S.values&&lastVals&&running){cx.fillStyle='#777';cx.font=`600 ${fs}px Archivo,sans-serif`;cx.textAlign='left';
+  if(S.values&&lastVals&&running){cx.fillStyle='#6d685f';cx.font=`600 ${fs}px Archivo,sans-serif`;cx.textAlign='left';
     cx.fillText(`Angle ${Math.round(lastVals.ang)}°   Power ${lastVals.pl.toFixed(1)}   Bounce ${lastVals.bl.toFixed(1)}`,14,fs+10);ty=fs+18}
   if(running){let cur=null;
     for(const b of balls){const tau=sim-b.t0;if(b.notes.length&&tau<b.notes[0].t+0.3&&(!cur||b.t0<cur.t0))cur=b}
     if(!cur&&pending&&sim>=pending.aimAt-0.01)cur=pending;
     if(cur){const big=Math.round(Math.max(28,Math.min(64,ch*0.1)));
       if(cur.note!=null){cx.fillStyle='#111';cx.font=`800 ${big}px Archivo,sans-serif`;cx.textAlign='left';const nm=nname(cur.note);cx.fillText(nm,14,ty+big*0.9);
-        const w=cx.measureText(nm).width;cx.fillStyle='#999';cx.font=`600 ${Math.round(big*0.4)}px Archivo,sans-serif`;cx.fillText(noct(cur.note),18+w,ty+big*0.9);ty+=big*1.05}
+        const w=cx.measureText(nm).width;cx.fillStyle='#7a7468';cx.font=`600 ${Math.round(big*0.4)}px Archivo,sans-serif`;cx.fillText(noct(cur.note),18+w,ty+big*0.9);ty+=big*1.05}
       if(cur.word){cx.fillStyle='#555';cx.font=`italic 400 ${Math.round(fs*1.35)}px Archivo,sans-serif`;cx.textAlign='left';cx.fillText(cur.word,14,ty+fs*1.4)}}}
   // top right: the pulse, as a row of beats ending on the landing beat
   if(running&&S.flow==='pulse'){const N=S.beats,bs=beatSim(),ph=(sim-pulse.t0)/bs,kb=Math.floor(ph+1e-6),dr=Math.max(5,Math.min(13,cw/120)),gap=dr*3.4;
@@ -670,14 +714,14 @@ function draw(){
     const cur=kb>=0?(((kb%N)+N)%N+N-1)%N:-1,since=ph-kb;
     for(let j=0;j<N;j++){const X=x0+j*gap,isLand=j===N-1;
       cx.beginPath();cx.arc(X,y0,j===cur?dr*(1+0.35*Math.max(0,1-since*3)):dr*0.8,0,7);
-      cx.fillStyle=j===cur?'#111':'#dededa';cx.fill();
+      cx.fillStyle=j===cur?'#111':'#cfc7b8';cx.fill();
       if(isLand&&!andLand){cx.strokeStyle='#111';cx.lineWidth=2;cx.beginPath();cx.arc(X,y0,dr*1.55,0,7);cx.stroke()}}
     if(andLand){const X=x0+(N-1)*gap+gap*0.6;cx.strokeStyle='#111';cx.lineWidth=2;cx.beginPath();cx.arc(X,y0,dr*1.1,0,7);cx.stroke();
       cx.fillStyle='#111';cx.font=`700 ${Math.round(dr*1.3)}px Archivo,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText('&',X,y0+1);cx.textBaseline='alphabetic'}}
   if(syncFlash>performance.now()){cx.fillStyle='#555';cx.font=`600 ${fs}px Archivo,sans-serif`;cx.textAlign='right';cx.fillText(`Sound delay ${SYNC>0?'+':''}${SYNC} ms`,cw-16,ch-(ch-floorY)/2+fs*0.35)}
   if(!running){const lv=BUILTIN.find(p=>p.name===S.preset);
-    cx.textAlign='center';cx.fillStyle='#888';cx.font=`600 ${fs*1.3}px Archivo,sans-serif`;cx.fillText('Tap or press Space to start',cw/2,ch*0.38);
-    cx.fillStyle='#aaa';cx.font=`600 ${fs}px Archivo,sans-serif`;cx.fillText(S.preset||'Custom settings',cw/2,ch*0.38+fs*1.8);
+    cx.textAlign='center';cx.fillStyle='#5c574e';cx.font=`600 ${fs*1.3}px Archivo,sans-serif`;cx.fillText('Tap or press Space to start',cw/2,ch*0.38);
+    cx.fillStyle='#6d685f';cx.font=`600 ${fs}px Archivo,sans-serif`;cx.fillText(S.preset||'Custom settings',cw/2,ch*0.38+fs*1.8);
     if(lv){cx.font=`italic 400 ${fs}px Archivo,sans-serif`;cx.fillText(lv.notice,cw/2,ch*0.38+fs*3.3)}}
 }
 function nextBall(){for(const b of balls)if(b.cnt===0&&b.off!==undefined)return b;return pending}
@@ -970,7 +1014,7 @@ if(firstVisit){
   try{w.showModal()}catch(e){}
 }
 // test hook
-window.__bt={WK,hiddenLaunch,makeLaunch,withHole,pickAngle,simulate,lvlSpeed,lvlE,encode,decode,applySettings,BUILTIN,S,start,stop,update,draw,onOnset,
+window.__bt={WK,hiddenLaunch,makeLaunch,withHole,pickAngle,simulate,squash,posAt,lvlSpeed,lvlE,encode,decode,applySettings,BUILTIN,S,start,stop,update,draw,onOnset,
   get state(){return{running,balls:balls.length,sim,pending:!!pending,stats:{...stats},expect:expect.length}},
   _set(o){Object.assign(S,o);refresh()},_pulse:pulse,_balls:()=>balls,_pending:()=>pending};
 }
