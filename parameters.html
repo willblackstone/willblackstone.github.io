@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="suite-look">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -846,6 +846,41 @@
             background: rgba(255, 107, 107, 0.2);
         }
 
+        /* Imagine first */
+        .rep {
+            position: fixed; inset: 0; z-index: 1100; overflow-y: auto;
+            display: flex; flex-direction: column; align-items: center; justify-content: safe center;
+            gap: clamp(16px, 4vh, 36px); padding: 64px 20px 32px; text-align: center;
+            background: var(--bg, #f6f3ec); color: var(--ink, #1c1b19);
+        }
+        .rep[hidden] { display: none; }
+        .rep-prompt { display: grid; gap: 14px; max-width: 720px; }
+        .rep-dynamic { font: italic 700 clamp(30px, 6vw, 48px)/1.1 "Times New Roman", Times, Georgia, serif; color: var(--warn, #b4462b); }
+        .rep-style { font-size: clamp(30px, 7vw, 56px); font-weight: 800; line-height: 1.15; color: var(--accent, #0f6b63); text-wrap: balance; }
+        .rep-foa { font-size: clamp(18px, 3.4vw, 26px); font-weight: 600; color: #8a6200; text-wrap: balance; }
+        .rep-prompt > :empty { display: none; }
+        .rep-stage { font-size: 18px; color: var(--muted, #6d685f); min-height: 1.5em; }
+        .rep-pulse { display: grid; gap: 20px; justify-items: center; }
+        .rep-pulse[hidden] { display: none; }
+        .rep-dot {
+            width: 96px; height: 96px; border-radius: 50%; display: grid; place-items: center;
+            font-size: 48px; font-weight: 800; color: #fff; background: var(--accent-soft, #d8ece9);
+        }
+        .rep-dot.count { background: var(--accent, #0f6b63); }
+        .rep-bars { display: flex; gap: 8px; min-height: 8px; }
+        .rep-bars i { width: 36px; height: 8px; border-radius: 4px; background: var(--line, #e3ddd1); overflow: hidden; }
+        .rep-bars i b { display: block; height: 100%; width: 0; background: var(--accent, #0f6b63); }
+        .rep-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; max-width: 640px; }
+        .rep button {
+            background: var(--card, #fff); color: var(--ink, #1c1b19); border: 1px solid var(--line, #e3ddd1);
+            border-radius: 14px; min-height: 52px; padding: 0 20px; font-weight: 600; letter-spacing: 0;
+        }
+        .rep button:hover { transform: none; border-color: var(--accent, #0f6b63); }
+        .rep button.go, .rep button.on { background: var(--accent, #0f6b63); border-color: var(--accent, #0f6b63); color: #fff; font-weight: 700; }
+        .rep .rep-close { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px; min-height: 44px; width: 44px; padding: 0; }
+        .rep-break { flex-basis: 100%; height: 0; }
+        .rep select { font: inherit; padding: 4px 8px; border: 1px solid var(--line, #e3ddd1); border-radius: 10px; background: var(--card, #fff); color: inherit; }
+
         @media (max-width: 600px) {
             body {
                 padding: 1rem;
@@ -868,10 +903,13 @@
             }
         }
     </style>
+<script src="shared/routine-fs.js"></script>
+<script>if (RoutineFS.framed) document.write('<script src="shared/audio-session.js"><\/script>');</script>
+<link rel="stylesheet" href="shared/suite-theme.css">
 </head>
 <body>
+    <header class="suite-head"><h1>Musical Parameters</h1><a href="trumpet-suite.html">Suite</a></header>
     <div class="container">
-        <h1>Musical Parameters</h1>
         
         <div class="cards-container">
             <div class="card dynamic-card" onclick="randomizeDynamic()">
@@ -925,16 +963,18 @@
         </div>
         
         <div class="buttons-container">
-            <button class="randomize-all" onclick="randomizeAll()">Randomize All</button>
+            <button class="randomize-all" id="rep-open">Imagine first ▸</button>
+            <button onclick="randomizeAll()">Randomize All</button>
         </div>
         
         <div class="attention-mode">
             <button class="tempo-mode-btn active" id="btn-mode-both" onclick="setAttentionMode('both')">Imagine + Perceive</button>
             <button class="tempo-mode-btn" id="btn-mode-either" onclick="setAttentionMode('either')">One at a time</button>
+            <button class="tempo-mode-btn" id="btn-use-dynamic" onclick="setUseDynamic(!useDynamic)">Dynamic</button>
         </div>
 
         <div class="individual-buttons">
-            <button class="btn-dynamic" onclick="randomizeDynamic()">Dynamic</button>
+            <button class="btn-dynamic" id="btn-dynamic" onclick="randomizeDynamic()">Dynamic</button>
             <button class="btn-style" onclick="randomizeStyle()">Imagine</button>
             <button class="btn-foa" onclick="randomizeFoA()">Perceive</button>
         </div>
@@ -974,8 +1014,21 @@
         </div>
         
         <div class="keyboard-hint">
-            Press <kbd>Space</kbd> to randomize all, or <kbd>D</kbd> <kbd>I</kbd> <kbd>P</kbd> for individual parameters
+            Press <kbd>Enter</kbd> for Imagine first, <kbd>Space</kbd> to randomize all, or <kbd>D</kbd> <kbd>I</kbd> <kbd>P</kbd> for individual parameters
         </div>
+    </div>
+
+    <!-- Imagine first: prompt, silent bars to hear it, count-in, play, one question -->
+    <div class="rep" id="rep" role="dialog" aria-modal="true" aria-label="Imagine first" hidden>
+        <button class="rep-close" id="rep-close" aria-label="Close">✕</button>
+        <div class="rep-prompt">
+            <div class="rep-dynamic" id="rep-dynamic"></div>
+            <div class="rep-style" id="rep-style"></div>
+            <div class="rep-foa" id="rep-foa"></div>
+        </div>
+        <div class="rep-stage" id="rep-stage" aria-live="polite"></div>
+        <div class="rep-pulse" id="rep-pulse"><div class="rep-dot" id="rep-dot"></div><div class="rep-bars" id="rep-bars"></div></div>
+        <div class="rep-actions" id="rep-actions"></div>
     </div>
 
     <!-- Help Modal -->
@@ -1055,6 +1108,16 @@
             </div>
 
             <div class="help-section">
+                <h3>Imagine first</h3>
+                <p>
+                    One full rep. You get a prompt, then a few silent bars to imagine
+                    the phrase, then a count-in, and only then do you play.
+                    You can swap the prompt once. After that, commit to it, even if
+                    it's awkward.
+                </p>
+            </div>
+
+            <div class="help-section">
                 <h3>Using it</h3>
                 <p>
                     Take the first reading that arrives. The prompts are provocations,
@@ -1109,224 +1172,10 @@
         </div>
     </div>
 
+    <script src="shared/parameter-prompts.js"></script>
     <script>
         // Default values
-        const defaultDynamics = [
-            'ppp', 'pp', 'p', 'mp', 'mf', 'f', 'ff', 'fff'
-        ];
-
-        const defaultStyles = [
-            // Articulation & Attack
-            'Legato', 'Staccato', 'Marcato', 'Tenuto',
-            'Accented', 'Detached', 'Connected', 'Punchy', 'Crisp',
-            
-            // Emotional/Expressive
-            'Lyrical', 'Singing', 'Expressive', 'Passionate', 'Tender',
-            'Melancholic', 'Joyful', 'Triumphant', 'Mysterious', 'Playful',
-            'Serene', 'Agitated', 'Nostalgic', 'Hopeful', 'Yearning',
-            'Defiant', 'Contemplative', 'Exuberant', 'Wistful', 'Urgent',
-            
-            // Character/Quality
-            'Warm', 'Bright', 'Dark', 'Round', 'Focused',
-            'Broad', 'Narrow', 'Rich', 'Thin', 'Full',
-            'Hollow', 'Brilliant', 'Mellow', 'Edgy', 'Smooth',
-            'Rough', 'Silky', 'Velvety', 'Metallic', 'Wooden',
-            
-            // Movement/Energy
-            'Flowing', 'Driving', 'Floating', 'Grounded', 'Suspended',
-            'Propulsive', 'Relaxed', 'Tense', 'Released', 'Weighted',
-            'Light', 'Heavy', 'Buoyant', 'Dragging', 'Pushing',
-            
-            // Jazz/Contemporary
-            'Swinging', 'Laid-back', 'On top', 'Behind the beat', 'In the pocket',
-            'Conversational', 'Bluesy', 'Angular', 'Sparse', 'Dense',
-            'Cool', 'Hot', 'Earthy', 'Ethereal', 'Gutsy',
-
-            // As if — imagined circumstance
-            'As if telling a secret', 'As if arriving late to something wonderful',
-            'As if remembering, not playing', 'As if the room were much larger',
-            'As if someone just walked in', 'As if it were the last time',
-            'As if you had all the time in the world', 'As if you were slightly out of breath',
-            'As if answering a question', 'As if asking one',
-            'As if someone were sleeping next door', 'As if trying to convince someone',
-            'As if you already knew the ending', 'As if you didn\'t',
-            'As if underwater', 'As if suspended mid-air',
-            'As if the melody were borrowed from someone else',
-            'As if you were being overheard', 'As if nobody could hear you',
-            'As if it were folk music from a country that doesn\'t exist',
-
-            // Voices & characters
-            'A child explaining something important', 'An old person remembering',
-            'A stranger being kind', 'Someone trying not to cry',
-            'Someone who has just forgiven', 'A tour guide who loves their city',
-            'A liar telling the truth', 'A priest', 'A comedian',
-            'A drunk uncle at a wedding', 'A cat deciding whether to move',
-            'Someone waking up', 'Someone falling asleep',
-            'A letter never sent', 'A eulogy', 'A love note',
-            'A rumour spreading', 'A confession', 'A dare',
-            'Two people talking over each other', 'One person, thinking aloud',
-
-            // Places & weather
-            'Late-night kitchen', 'Empty cathedral', 'Crowded train',
-            'First warm day of spring', 'Fog', 'Static electricity before a storm',
-            'Rain on a tin roof', 'Snow already fallen', 'Heat haze',
-            'Low winter sun', 'Streetlight through curtains', 'Candlelight',
-            'A field at dusk', 'A corridor', 'A doorway',
-            'Underground', 'From a distance', 'Very close to the ear',
-
-            // Materials & texture
-            'Silk over gravel', 'Ink in water', 'Sandpaper',
-            'Polished stone', 'Wet clay', 'Frayed rope',
-            'Cold glass', 'Old wood', 'Melting wax',
-            'Something fragile you are carrying', 'Something heavy you are putting down',
-            'Rust', 'Feathers', 'Steam',
-
-            // Motion & shape
-            'Downhill', 'Uphill', 'Circling', 'Spiralling inward',
-            'Falling and catching itself', 'Always leaning forward',
-            'Arriving before it leaves', 'Never quite landing',
-            'Gathering', 'Unravelling', 'Blooming', 'Receding',
-            'One long exhale', 'Interrupted', 'Insisting',
-            'Getting away with something', 'Reluctant', 'Inevitable',
-
-            // Imaginative instructions
-            'Play the silence, not the notes', 'Let each note be a decision',
-            'Make one note the most important', 'Make no note important',
-            'Start in the middle of the story', 'Leave something out',
-            'Say it twice, differently', 'Change your mind halfway',
-            'Play what you\'d play if you were better', 'Play it as an accompaniment to something unheard',
-            'Follow the sound, don\'t lead it', 'Play the shape before the sound',
-            'Imagine the sound first, then match it', 'Sing it internally, play second',
-            'Play it as if it were already beautiful', 'Play someone else\'s version',
-            'Play it too slowly to be nervous', 'Give it more room than it needs',
-            'Commit to the first idea', 'Refuse the obvious choice',
-
-            // Genre & idiom transplants
-            'Gospel', 'Lullaby', 'Sea shanty', 'Funeral march',
-            'Nursery rhyme', 'Hymn', 'Lament', 'Dance nobody knows the steps to',
-            'Film score under dialogue', 'Opening credits', 'End credits',
-            'Radio jingle', 'Protest song', 'Work song',
-            'Something you hum without noticing', 'Something ceremonial',
-            'Baroque ornament', 'Field recording', 'Broken music box'
-        ];
-
-        // Perceive is the *perceptual* channel: awareness of a
-        // sensation or a sound. Never an instruction to the body and never an
-        // internal state to achieve — noticing, not doing. Imagined
-        // circumstances, characters and moods belong in Imagine.
-        const defaultFocusOfAttention = [
-            // Sound Production
-            'Pitch center', 'Tone quality', 'Beginning of note', 'End of note',
-            'Middle of note', 'Note transitions', 'Release of sound',
-            'Resonance', 'Overtones', 'Core of sound', 'Projection',
-            'The very first millisecond', 'The moment sound becomes silence',
-            'How the note starts moving', 'Where the note stops growing',
-            'The edge of the sound', 'The centre of the sound',
-            'Consistency between notes', 'The seam between two notes',
-            'Where the pitch settles', 'The tail of each note',
-
-            // Sensation — noticed, not corrected
-            'Weight of body', 'Points of contact', 'Vibration you can feel',
-            'Temperature of the air', 'Temperature of your hands',
-            'The weight of the instrument', 'Where your instrument touches you',
-            'Where you feel the sound in your body', 'Where your weight is',
-            'What is moving and what is still', 'Where the effort actually lives',
-            'Effort level, out of ten', 'The first sensation you notice',
-            'What your hands are doing without you',
-            'Whatever is easiest right now', 'What the air feels like',
-
-            // Breath, as sensation
-            'The turn from in to out', 'The pause before the breath',
-            'The breath before the first note', 'Recovery between phrases',
-            'The moment before you begin',
-
-            // Listening
-            'Listening deeply', 'Listening to the room, not yourself',
-            'The sound after you stop', 'What the sound does at a distance',
-            'Listening as if to a recording', 'Hearing the note before it sounds',
-            'The gap between what you heard and what came out',
-            'The quietest thing you can hear', 'Sound behind you',
-            'Listening without correcting', 'One voice inside the sound',
-            'The silence between the notes', 'The stillness before you begin',
-            'Sounds that are not you', 'Listening as if you had never heard it',
-            'The sound as it arrives, not as you planned it',
-            'Whatever you notice first', 'The sound you did not expect',
-
-            // Spatial / Environmental
-            'Sound of room', 'Space around you', 'Sound traveling outward',
-            'Sound returning', 'Filling the space', 'Intimate projection',
-            'The far wall', 'The ceiling', 'The space just past your instrument',
-            'Direction of the sound', 'How far away the sound seems',
-
-            // Time & pulse
-            'Rhythmic placement', 'Breath rhythm', 'Pulse feeling', 'Groove center',
-            'Where the pulse lives in your body', 'The space between beats',
-            'Subdivision underneath', 'The beat you are travelling towards',
-            'Length of notes, not their starts',
-            'The end of the bar', 'Time passing steadily regardless',
-
-            // Musical shape
-            'Melodic shape', 'Harmonic color', 'Dynamic contour',
-            'Phrase direction', 'Musical line',
-            'The highest note of the phrase', 'The destination of the phrase',
-            'The one note that matters most', 'Where the phrase turns around',
-            'Continuity across the whole line',
-
-            // What your attention is doing
-            'Where your attention actually went', 'Attention wide, not narrow',
-            'Attention on one thing only', 'Noticing when you left',
-            'Staying with it to the very end', 'Nothing else in the room',
-            'What you noticed but ignored', 'What you were avoiding hearing'
-        ];
-
-        // Items retired from the defaults and stripped from saved lists on
-        // migration: instructions to the body, technical/mechanical prompts,
-        // and internal states to achieve. All of them direct rather than notice.
-        const retiredDefaults = {
-            focusOfAttention: [
-                'Softness of eyes', 'Relaxed jaw', 'Open throat',
-                'Low shoulders', 'Grounded feet', 'Balanced posture',
-                'Free neck', 'Soft hands', 'Breath support',
-                'Back expansion', 'Weight in the heels', 'Width across the collarbones',
-                'Length through the spine', 'The floor pushing back', 'Softness behind the eyes',
-                'Space between the teeth', 'Tongue resting low', 'Unclenched hands',
-                'The back of the head floating up', 'Ribs moving sideways', 'Belly free to move',
-                'Knees unlocked', 'Where you are gripping unnecessarily', 'The smallest effort that works',
-                'Only the muscles doing the work', 'What you can stop doing', 'Speed of the air',
-                'Quantity of the air', 'Breathing in the tempo', 'Breath that matches the phrase',
-                'Silent inhalation', 'Not holding at the top', 'Pressure, and less of it',
-                'Fingers arriving, not landing', 'Fingertips only', 'Sound going down, not out',
-                'Not rushing the easy bits', 'Place of ease', 'Center of calm',
-                'Inner stillness', 'Letting go', 'Present moment',
-                'Non-judgment', 'Curious observation', 'Acceptance',
-                'Effortlessness', 'Joy in sound', 'Connection to music'
-            ]
-        };
-
-        // Bump when defaults gain new items, so saved lists pick them up
-        // without losing anything the user added or deliberately kept.
-        const DEFAULTS_VERSION = 4;
-
-        function loadList(key, defaults) {
-            const saved = JSON.parse(localStorage.getItem(key));
-            if (!saved) return [...defaults];
-            if (Number(localStorage.getItem('defaultsVersion')) >= DEFAULTS_VERSION) return saved;
-            const retired = retiredDefaults[key] || [];
-            const kept = saved.filter(item => !retired.includes(item));
-            return kept.concat(defaults.filter(item => !kept.includes(item)));
-        }
-
-        // Current active values (load from localStorage or use defaults)
-        let dynamics = loadList('dynamics', defaultDynamics);
-        let styles = loadList('styles', defaultStyles);
-        let focusOfAttention = loadList('focusOfAttention', defaultFocusOfAttention);
-        // Persist the merge so it survives the version bump below
-        if (Number(localStorage.getItem('defaultsVersion')) < DEFAULTS_VERSION) {
-            if (localStorage.getItem('dynamics')) localStorage.setItem('dynamics', JSON.stringify(dynamics));
-            if (localStorage.getItem('styles')) localStorage.setItem('styles', JSON.stringify(styles));
-            if (localStorage.getItem('focusOfAttention')) localStorage.setItem('focusOfAttention', JSON.stringify(focusOfAttention));
-        }
-        localStorage.setItem('defaultsVersion', DEFAULTS_VERSION);
+        // The prompt lists (dynamics, styles, focusOfAttention) come from shared/parameter-prompts.js
 
         // Review parameters
         const defaultReviewParams = [
@@ -1352,6 +1201,7 @@
         }
 
         function randomizeDynamic() {
+            if (!useDynamic) return;
             animateChange('dynamic', getRandomItem(dynamics));
         }
 
@@ -1398,6 +1248,26 @@
         }
 
         setAttentionMode(attentionMode);
+
+        // Dynamic is optional: off hides its card and leaves it out of every prompt
+        let useDynamic = localStorage.getItem('useDynamic') !== 'off';
+
+        function setUseDynamic(on) {
+            const turnedOn = on && !useDynamic;
+            useDynamic = on;
+            localStorage.setItem('useDynamic', on ? 'on' : 'off');
+            const btn = document.getElementById('btn-use-dynamic');
+            btn.classList.toggle('active', on);
+            btn.setAttribute('aria-pressed', on);
+            btn.textContent = on ? 'Dynamic on' : 'Dynamic off';
+            document.querySelector('.dynamic-card').style.display = on ? '' : 'none';
+            document.getElementById('btn-dynamic').style.display = on ? '' : 'none';
+            document.querySelector('.countin-card').style.gridColumn = on ? '' : '1 / -1';
+            if (!on) document.getElementById('dynamic').textContent = '—';
+            if (turnedOn) randomizeDynamic();
+        }
+
+        setUseDynamic(useDynamic);
 
         // Editor functions
         function openEditor() {
@@ -1506,6 +1376,7 @@
 
         // Keyboard shortcuts
         document.addEventListener('keydown', (e) => {
+            if (repKey(e)) return;
             // Don't trigger if modal is open or if typing in textarea
             if (document.getElementById('modal').classList.contains('active')) {
                 if (e.key === 'Escape') {
@@ -1728,7 +1599,7 @@
         let practiceLog = JSON.parse(localStorage.getItem('practiceLog')) || [];
 
         function showReview(tempo) {
-            const dynamic = document.getElementById('dynamic').textContent;
+            const dynamic = useDynamic ? document.getElementById('dynamic').textContent : '—';
             const style = document.getElementById('style').textContent;
             const foa = document.getElementById('foa').textContent;
             
@@ -1791,11 +1662,9 @@
 
         function renderLog() {
             const container = document.getElementById('log-entries');
-            const emptyMsg = document.getElementById('log-empty');
             const countSpan = document.getElementById('log-count');
             
             if (practiceLog.length === 0) {
-                emptyMsg.style.display = 'block';
                 countSpan.textContent = '';
                 container.innerHTML = '<div class="log-empty" id="log-empty">No entries yet. Complete a count-in and log your review.</div>';
                 return;
@@ -1846,6 +1715,157 @@
                 closeReview();
             }
         });
+
+        /* ---------- Imagine first ----------
+           prompt -> silent bars to imagine it -> count-in -> play -> one question */
+        const repEl = id => document.getElementById('rep-' + id);
+        const REP_ANSWERS = ['Not yet', 'A little', 'Mostly', 'Just like it', 'Different, and I liked it'];
+        let rep = null, repRun = 0, repClicks = [];
+        let repBars = Number(localStorage.getItem('imagineBars')) || 4;
+
+        function repButtons(list) {
+            repEl('actions').replaceChildren(...list.map(b => {
+                if (!b) { const br = document.createElement('div'); br.className = 'rep-break'; return br; }
+                const el = document.createElement('button');
+                el.textContent = b.text; el.className = b.cls || ''; el.onclick = b.do;
+                return el;
+            }));
+        }
+
+        function repStop() {
+            repRun++; // ends any running pulse
+            repClicks.splice(0).forEach(c => { try { c.stop(); } catch (e) {} });
+        }
+
+        function repDraw() {
+            const both = attentionMode !== 'either', imagine = both || Math.random() < 0.5;
+            rep.dynamic = useDynamic && getRandomItem(dynamics) || '—';
+            rep.style = imagine && getRandomItem(styles) || '—';
+            rep.foa = (both || !imagine) && getRandomItem(focusOfAttention) || '—';
+            ['dynamic', 'style', 'foa'].forEach(k => { repEl(k).textContent = rep[k] === '—' ? '' : rep[k]; });
+        }
+
+        function repNew() {
+            stopCountin(false);
+            if (tempoMode === 'random') rerollTempo();
+            rep = { tempo: Math.min(240, Math.max(40, getCurrentTempo())), rerolls: 1 };
+            document.getElementById('rep').hidden = false;
+            repDraw();
+            repPrompt();
+        }
+
+        function repPrompt() {
+            repStop();
+            rep.stage = 'prompt';
+            repEl('pulse').hidden = true;
+            const pick = document.createElement('select');
+            pick.setAttribute('aria-label', 'Silent bars');
+            [1, 2, 4, 8].forEach(n => pick.add(new Option(n, n, false, n === repBars)));
+            pick.onchange = () => { repBars = Number(pick.value); localStorage.setItem('imagineBars', repBars); pick.blur(); };
+            repEl('stage').replaceChildren('Silent bars to imagine it: ', pick, ` at ♩ = ${rep.tempo}`);
+            repButtons([
+                { text: 'Imagine it ▸', cls: 'go', do: repImagine },
+                ...(rep.rerolls ? [{ text: '↻ Swap it (once)', do: () => { rep.rerolls--; repDraw(); repPrompt(); } }] : [])
+            ]);
+        }
+
+        async function repImagine() {
+            if (!rep || rep.stage !== 'prompt') return;
+            rep.stage = 'imagine';
+            repStop();
+            const run = repRun;
+            if (!await unlockAudio()) { if (run === repRun) { repPrompt(); repEl('stage').textContent = "Couldn't start the sound. Try again."; } return; }
+            if (run !== repRun) return; // closed while the audio was starting
+            const beat = 60 / rep.tempo, silent = repBars * 4;
+            const t0 = audioContext.currentTime + 0.6;
+            for (let i = 0; i < 4; i++) {
+                const src = audioContext.createBufferSource();
+                src.buffer = i === 0 ? accentBuffer : clickBuffer;
+                src.connect(audioContext.destination);
+                src.start(t0 + (silent + i) * beat);
+                repClicks.push(src);
+            }
+            repEl('stage').textContent = 'Imagine';
+            repEl('pulse').hidden = false;
+            repEl('bars').innerHTML = '<i><b></b></i>'.repeat(repBars);
+            const fills = repEl('bars').querySelectorAll('b'), dot = repEl('dot');
+            dot.textContent = ''; dot.className = 'rep-dot'; dot.style.transform = 'scale(.8)';
+            repButtons([]);
+            (function frame() {
+                if (run !== repRun) return;
+                const pos = (audioContext.currentTime - t0) / beat; // in beats
+                if (pos >= silent + 4) { repPlay(); return; }
+                if (pos >= 0) {
+                    dot.style.transform = `scale(${1 - 0.2 * (pos % 1)})`;
+                    fills.forEach((f, i) => { f.style.width = Math.min(1, Math.max(0, pos / 4 - i)) * 100 + '%'; });
+                    if (pos >= silent) {
+                        dot.classList.add('count');
+                        dot.textContent = Math.floor(pos - silent) + 1;
+                        repEl('stage').textContent = 'Count-in';
+                    }
+                }
+                requestAnimationFrame(frame);
+            })();
+        }
+
+        function repPlay() {
+            repStop();
+            rep.stage = 'play';
+            repEl('pulse').hidden = true;
+            repEl('stage').textContent = 'Play';
+            repButtons([{ text: "I've played it", cls: 'go', do: repAsk }]);
+        }
+
+        function repAsk() {
+            rep.stage = 'ask'; rep.answer = null;
+            repEl('stage').textContent = 'How close was that to what you imagined?';
+            const draw = () => repButtons([
+                ...REP_ANSWERS.map(a => ({ text: a, cls: rep.answer === a ? 'on' : '', do: () => { rep.answer = a; draw(); } })),
+                null,
+                { text: 'Same prompt again', do: () => { repLog(); rep.rerolls = 0; repPrompt(); } },
+                { text: 'New prompt ▸', cls: 'go', do: repNext }
+            ]);
+            draw();
+        }
+
+        function repNext() { repLog(); repNew(); }
+
+        function repLog() {
+            if (!rep.answer) return; // answering is optional
+            practiceLog.unshift({
+                dynamic: rep.dynamic, style: rep.style, foa: rep.foa, tempo: rep.tempo,
+                timestamp: new Date().toISOString(), scores: { 'Close to what I imagined': rep.answer }
+            });
+            rep.answer = null;
+            localStorage.setItem('practiceLog', JSON.stringify(practiceLog));
+            renderLog();
+        }
+
+        function repClose() {
+            if (rep.stage === 'ask') repLog();
+            repStop(); rep = null;
+            document.getElementById('rep').hidden = true;
+            repEl('open').focus();
+        }
+
+        // true when the key was for Imagine first, so the page's own shortcuts leave it alone
+        function repKey(e) {
+            const next = e.code === 'Space' || e.key === 'Enter';
+            if (!rep) {
+                if (e.key !== 'Enter' || document.querySelector('.modal-overlay.active, .review-overlay.active')
+                    || e.target.closest('button, input, textarea, select, a')) return false;
+                e.preventDefault(); repNew(); return true;
+            }
+            if (e.key === 'Escape') repClose();
+            else if (next && !e.repeat && !e.target.closest('#rep button, #rep select')) {
+                e.preventDefault();
+                ({ prompt: repImagine, play: repAsk, ask: repNext }[rep.stage] || (() => {}))();
+            }
+            return true;
+        }
+
+        repEl('open').onclick = e => { e.currentTarget.blur(); repNew(); };
+        repEl('close').onclick = repClose;
 
         // Initialize log on page load
         renderLog();

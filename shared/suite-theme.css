@@ -1,0 +1,108 @@
+/* One look for every trainer in the Trumpet Practice Suite, on its own or inside the Practice Routine.
+   Each trainer has class="suite-look" on <html>. First Notes, Note Transitions, Note Placement and
+   Count-in already use this palette; Long Tones, Bounce and Musical Parameters are restyled below. */
+html.suite-look{
+  color-scheme:light;
+  --bg:#f6f3ec; --card:#ffffff; --ink:#1c1b19; --muted:#6d685f; --mut:#6d685f; --line:#e3ddd1;
+  --accent:#0f6b63; --accent-soft:#d8ece9; --acc:#0f6b63; --warn:#b4462b; --play:#e0a100;
+}
+html.suite-look body{background:var(--bg); color:var(--ink)}
+html.suite-look :is(body,h1,h2,h3,button,input,select,textarea){font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+
+/* title bar: name on the left, link back to the suite on the right */
+html.suite-look .suite-head{display:flex; align-items:center; gap:12px; padding:12px 16px; padding-top:max(12px, env(safe-area-inset-top))}
+html.suite-look .suite-head h1{flex:1; margin:0; font-size:18px; font-weight:700; line-height:1.5; letter-spacing:0; text-align:left; color:var(--ink)}
+html.suite-look header a[href="trumpet-suite.html"]{color:var(--muted); text-decoration:none; font-size:14px}
+
+/* inside the routine, its bar already shows the name, the clock and the way out
+   (shared/routine-fs.js adds .in-routine there) */
+html.in-routine.suite-look :is(h1, header a[href="trumpet-suite.html"], #timer){display:none}
+html.in-routine.suite-look header:not(:has(button)):not(.top){padding:8px}
+
+/* ---------- Long Tones ---------- */
+html.suite-look .band.top{max-width:760px; padding:4px 16px 14px; text-align:center}
+html.suite-look .motto{margin:0 auto; font-size:15px}
+html.suite-look .stage.band{background:var(--card); color:var(--ink); width:calc(100% - 32px); max-width:728px; margin:0 auto; padding:24px 20px; border:1px solid var(--line); border-radius:16px}
+html.suite-look .stage.band:is(.pfs,:fullscreen){width:100%; max-width:none; border:0; border-radius:0}
+html.suite-look .stage.band :is(.ph,#big,.pct input,.pct span){font-family:inherit; font-weight:800}
+html.suite-look .stage.band .pct input{color:var(--ink)}
+html.suite-look .stage.band :is(.sub,#bigSub,.hint,.tl,.marks,.pct span){color:var(--muted)}
+html.suite-look .stage.band[data-phase=tone] #big{color:var(--muted)}
+html.suite-look .stage.band .tl span.on{color:var(--ink)}
+html.suite-look .stage.band .lens{background:var(--accent-soft); border-color:transparent; color:var(--accent)}
+html.suite-look .stage.band .lens b{color:var(--ink)}
+html.suite-look .stage.band .cd{background:var(--line)}
+html.suite-look .stage.band .cd.on{background:var(--play); box-shadow:none}
+html.suite-look .stage.band .rail{background:var(--line)}
+html.suite-look .stage.band :is(.tick,.tick.bar){background:#b5afa3}
+html.suite-look .stage.band .fill{background:var(--accent); box-shadow:none}
+html.suite-look .stage.band .dot{background:var(--accent); box-shadow:0 0 0 6px var(--accent-soft); animation:none}
+html.suite-look .stage.band .swell:not(.on) polygon{fill:#efeae0; stroke:#b5afa3}
+html.suite-look #swg stop{stop-color:var(--accent)}
+html.suite-look .stage.band .swell, html.suite-look .stage.band .swell *{filter:none !important}
+html.suite-look .stage.band #pct{accent-color:var(--accent)}
+html.suite-look .stage.band button{background:var(--card); border-color:var(--line); color:var(--ink); border-radius:14px}
+html.suite-look .stage.band button.primary{background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700; font-size:19px; min-height:58px}
+@media (max-width:640px){ html.suite-look:not(.in-routine) .stage.band{padding-top:68px} } /* room for the Full screen button */
+html.suite-look main.band.grid{max-width:760px; padding:14px 16px 40px; gap:14px}
+html.suite-look main.band.grid .card{border-radius:16px}
+html.suite-look main.band.grid :is(.stats b,.step input){font-family:inherit}
+html.suite-look main.band.grid .bar i{background:var(--accent)}
+
+/* ---------- Bounce ---------- */
+html.suite-look{--seg:#efeae0}
+html.suite-look body > .wrap{max-width:960px; padding:4px 16px 40px}
+html.suite-look .wrap .lede{font-size:15px; margin-bottom:12px}
+html.suite-look body > .wrap :is(#stage,.card,summary){border-radius:16px}
+html.suite-look body > .wrap #stage:is(.pfs,:fullscreen){border-radius:0}
+html.suite-look body > .wrap .bar button:not(#prev,#next){border-radius:14px}
+html.suite-look :is(body > .wrap, dialog) .primary{background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700}
+html.suite-look dialog{border-radius:16px}
+
+/* ---------- Musical Parameters ---------- */
+html.suite-look body:has(> .container){padding:0; min-height:0}
+html.suite-look .container{max-width:792px; padding:0 16px 40px}
+html.suite-look .container .cards-container{gap:14px; margin-bottom:18px}
+html.suite-look .container .card{background:var(--card); border-color:var(--line); backdrop-filter:none}
+html.suite-look .container .card:hover{transform:none; box-shadow:none}
+html.suite-look .container .card-label{color:var(--muted)}
+html.suite-look .container .dynamic-card .card-value{color:var(--warn); font-family:"Times New Roman",Times,Georgia,serif}
+html.suite-look .container .style-card .card-value{color:var(--accent)}
+html.suite-look .container .foa-card .card-value{color:#8a6200}
+html.suite-look .container :is(.countin-beat,.countin-tempo-display,#next-tempo,.tempo-input){color:var(--ink)}
+html.suite-look .container .countin-beat.active{color:var(--accent); text-shadow:none}
+html.suite-look .container :is(.tempo-label,.toggle-label,.keyboard-hint,.log-header h3,.log-empty,.log-entry-header,.log-entry-params,.score-label,.review-header h3,.review-params,.review-params .param-label,.review-slider-group label){color:var(--muted)}
+html.suite-look :is(.container,.modal) button{background:var(--card); border:1px solid var(--line); color:var(--ink); border-radius:14px; letter-spacing:0; font-weight:600}
+html.suite-look :is(.container,.modal) button:hover{transform:none; box-shadow:none; border-color:var(--accent)}
+html.suite-look .container .tempo-mode-btn.active{background:var(--accent); border-color:var(--accent); color:#fff}
+html.suite-look .container .btn-reroll{border-radius:50%}
+html.suite-look .container .btn-stop{color:var(--warn)}
+html.suite-look :is(.container,.modal) :is(.randomize-all,.btn-log,.btn-save){background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700}
+html.suite-look .modal .btn-reset{color:var(--warn)}
+html.suite-look :is(.modal-close,.review-close){border:0 !important; background:none !important; color:var(--muted) !important}
+html.suite-look .container .tempo-input{background:var(--card); border-color:var(--line)}
+html.suite-look .toggle-slider{background:#cfc8ba}
+html.suite-look .toggle-slider:before{background:#fff}
+html.suite-look .toggle-switch input:checked + .toggle-slider{background:var(--accent)}
+html.suite-look .toggle-switch input:checked + .toggle-slider:before{background:#fff}
+html.suite-look :is(.review-overlay,.modal-overlay){background:rgba(0,0,0,.28)}
+html.suite-look .review-panel{background:var(--card); border-color:var(--line)}
+html.suite-look .modal{background:var(--card); border-color:var(--line); color:var(--ink)}
+html.suite-look .review-panel :is(.review-params,.review-header){border-color:var(--line)}
+html.suite-look .review-panel .dynamic-val{color:var(--warn)}
+html.suite-look .review-panel .style-val{color:var(--accent)}
+html.suite-look .review-panel .foa-val{color:#8a6200}
+html.suite-look .review-panel :is(.tempo-val,.review-slider-group label span.score){color:var(--ink)}
+html.suite-look .review-slider{-webkit-appearance:auto; appearance:auto; accent-color:var(--accent); background:none}
+html.suite-look .log-section{background:var(--card); border-color:var(--line); margin-top:18px}
+html.suite-look .log-entry{background:var(--bg); border-left-color:var(--accent)}
+html.suite-look .log-entry .score-value{color:var(--accent)}
+html.suite-look kbd{background:var(--card); border:1px solid var(--line); color:var(--ink)}
+html.suite-look .modal :is(.help-lede,.help-section p,.help-section strong,.help-lede em,.help-key){color:var(--ink)}
+html.suite-look .modal :is(.help-eg,.edit-hint,.count){color:var(--muted) !important}
+html.suite-look .modal :is(.help-lede,.modal-buttons,.help-key){border-color:var(--line)}
+html.suite-look .modal :is(.help-section,.edit-section) h3{color:var(--muted)}
+html.suite-look .modal :is(.help-section,.edit-section).style h3{color:var(--accent)}
+html.suite-look .modal :is(.help-section,.edit-section).foa h3{color:#8a6200}
+html.suite-look .modal .edit-section.dynamic h3{color:var(--warn)}
+html.suite-look .modal textarea{background:var(--bg); border-color:var(--line); color:var(--ink)}

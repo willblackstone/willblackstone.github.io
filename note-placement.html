@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="suite-look">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -32,20 +32,19 @@ main{max-width:760px; margin:0 auto; padding:0 16px 40px; display:flex; flex-dir
 #notation svg{width:100% !important; height:auto !important; display:block}
 #notation[hidden]{display:none}
 .status{text-align:center; font-size:15px; color:var(--muted); min-height:20px; font-weight:600; text-transform:uppercase; letter-spacing:.12em}
-.count-row{display:grid; grid-template-columns:repeat(8, minmax(0, 70px)); justify-content:center; gap:6px; width:100%}
-.count-row[hidden]{display:none}
+.count-row{display:flex; flex-direction:column; gap:12px; width:100%; align-items:center}
+.blk-line{display:flex; gap:18px; justify-content:center; width:100%}
+.blk-beat{display:flex; gap:6px; flex:0 1 300px}
+/* each block is a click; a target is an empty gap you fill with your note */
 .chip{
-  height:58px; border-radius:12px; border:2px solid var(--line);
-  display:grid; place-items:center; font-size:22px; font-weight:700; color:#b5afa3; background:var(--card);
+  flex:1; min-width:0; height:72px; border-radius:12px; border:3px solid transparent;
+  display:grid; place-items:center; font-size:20px; font-weight:700; color:#8f897d; background:#e6e0d3;
   transition:background .04s, color .04s, transform .04s, box-shadow .04s;
 }
-.chip.beat{color:var(--muted)}
-.chip.on{background:var(--accent); border-color:var(--accent); color:#fff; transform:scale(1.05)}
-.chip.target{
-  background:var(--hot); border:3px solid #c98a00; color:#1c1b19; font-size:26px;
-  box-shadow:0 0 0 4px rgba(255,198,26,.35), 0 4px 14px rgba(201,138,0,.35);
-}
-.chip.target.on{background:#ff8a00; border-color:#a35800; transform:scale(1.15); box-shadow:0 0 0 7px rgba(255,138,0,.4), 0 6px 20px rgba(163,88,0,.4)}
+.chip.beat{background:#d6cfbf; color:var(--ink)}
+.chip.on{background:var(--accent); border-color:var(--accent); color:#fff; transform:scale(1.06)}
+.chip.target{background:transparent; border:3px dashed #c98a00; color:#a35800}
+.chip.target.on{background:var(--hot); border-style:solid; border-color:#c98a00; transform:scale(1.15); box-shadow:0 0 0 6px rgba(255,198,26,.4)}
 .controls{display:flex; gap:10px; justify-content:center; flex-wrap:wrap}
 .btn{border-radius:14px; padding:0 22px; height:58px; font-size:19px; font-weight:700; cursor:pointer; background:var(--card); border:1px solid var(--line)}
 .btn.primary{background:var(--accent); color:#fff; border-color:var(--accent); min-width:150px}
@@ -83,9 +82,11 @@ input[type=checkbox]{width:22px; height:22px; accent-color:var(--accent)}
 .toggles{display:flex; flex-wrap:wrap; gap:8px; padding:6px 0 4px}
 .toast{position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:12px 18px; border-radius:12px; font-size:15px; opacity:0; transition:.25s; pointer-events:none; max-width:90vw; text-align:center}
 .toast.show{opacity:1}
-@media (max-width:420px){ .chip{height:48px; font-size:18px} .chip.target{font-size:21px} }
+@media (max-width:420px){ .chip{height:56px; font-size:16px} .blk-line{gap:10px} .blk-beat{gap:4px} }
 </style>
 <script src="shared/audio-session.js"></script>
+<script src="shared/routine-fs.js"></script>
+<link rel="stylesheet" href="shared/suite-theme.css">
 </head>
 <body>
 <header>
@@ -96,8 +97,8 @@ input[type=checkbox]{width:22px; height:22px; accent-color:var(--accent)}
 <main>
   <div class="card target-card">
     <p class="big" id="targetBig">Press Start</p>
-    <div id="notation"></div>
-    <p class="sub" id="targetSub">A count-in, then semiquaver clicks. Start each note exactly on its highlighted slot.</p>
+    <p class="sub" id="targetSub">Each block is a click. Play a note in the empty block.</p>
+    <div id="notation" hidden></div>
   </div>
   <div class="status" id="status">Ready</div>
   <div class="count-row" id="countRow"></div>
@@ -124,8 +125,8 @@ input[type=checkbox]{width:22px; height:22px; accent-color:var(--accent)}
       <select id="sNotes"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div>
     <div class="row"><label class="lab" for="sSlots">Slots<span class="hint">8 = 2 beats of semiquavers, 16 = a 4/4 bar</span></label>
       <select id="sSlots"><option value="8">8</option><option value="16">16</option></select></div>
-    <div class="row"><label class="lab" for="sView">Show the rhythm as</label>
-      <select id="sView"><option value="both">Notation + 1 e &amp; a</option><option value="notation">Notation only</option><option value="count">1 e &amp; a only</option></select></div>
+    <div class="row"><label class="lab" for="sNotation">Show notation</label><input type="checkbox" id="sNotation"></div>
+    <div class="row"><label class="lab" for="sLabels">Count on the blocks<span class="hint">Writes 1 e &amp; a on the blocks</span></label><input type="checkbox" id="sLabels"></div>
     <div class="row"><label class="lab" for="sTempo">Tempo<span class="hint">Crotchet beats per minute</span></label><input type="number" id="sTempo" min="30" max="160" step="1"></div>
     <div class="row"><label class="lab" for="sLead">Count-in length</label>
       <select id="sLead"><option value="0">None</option><option value="2">2 beats</option><option value="4">1 bar (4 beats)</option></select></div>
@@ -155,7 +156,7 @@ const label = i => i % 4 === 0 ? String(i / 4 + 1) : SUBN[i % 4];
 const slotName = i => i % 4 === 0 ? "beat " + (i / 4 + 1) : "the " + SUBN[i % 4] + " of " + (Math.floor(i / 4) + 1);
 const TYPES = [["beat", "Beats"], ["e", "e"], ["&", "&"], ["a", "a"]];
 const typeOf = i => i % 4 === 0 ? "beat" : SUBN[i % 4];
-const DEFAULTS = { notes: 1, slots: 8, view: "both", tempo: 60, lead: 4, leadSub: true, silent: true, types: ["beat","e","&","a"], clickVol: 0.8, playVol: 0.67, autoLevel: true, micLevel: 2, visualise: false };
+const DEFAULTS = { notes: 1, slots: 8, notation: false, labels: false, tempo: 60, lead: 4, leadSub: true, silent: true, types: ["beat","e","&","a"], clickVol: 0.8, playVol: 0.67, autoLevel: true, micLevel: 2, visualise: false };
 const STORE_KEY = "notePlacement.v2", LOG_KEY = "notePlacement.log";
 let S = (() => { try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(STORE_KEY)) || {}); } catch (e) { return { ...DEFAULTS }; } })();
 const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) {} };
@@ -193,9 +194,16 @@ function toast(m){ const t = $("toast"); t.textContent = m; t.classList.add("sho
 
 /* ---------- display: chips + notation ---------- */
 const countRow = $("countRow"), notEl = $("notation");
+// blocks in lines of 8 (two beats), each beat a group of 4
 function renderChips(n, targets){
-  countRow.innerHTML = Array.from({ length: n }, (_, i) =>
-    `<div class="chip${i % 4 === 0 ? " beat" : ""}${targets.includes(i) ? " target" : ""}">${label(i)}</div>`).join("");
+  const chip = i => `<div class="chip${i % 4 === 0 ? " beat" : ""}${targets.includes(i) ? " target" : ""}">${S.labels ? label(i) : ""}</div>`;
+  let h = "";
+  for (let l = 0; l < n; l += 8) {
+    h += '<div class="blk-line">';
+    for (let b = l; b < Math.min(n, l + 8); b += 4) h += '<div class="blk-beat">' + [0, 1, 2, 3].map(k => chip(b + k)).join("") + "</div>";
+    h += "</div>";
+  }
+  countRow.innerHTML = h;
 }
 // Each note lasts until the next note or the end of its beat (no ties); rests fill the start of a beat.
 const DUR = { 1: "16", 2: "8", 3: "8d", 4: "q" };
@@ -230,7 +238,7 @@ function renderNotation(n, targets){
   const svg = notEl.querySelector("svg"); if (svg) svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
 }
 function renderDisplay(n, targets){
-  countRow.hidden = S.view === "notation"; notEl.hidden = S.view === "count";
+  notEl.hidden = !S.notation;
   renderChips(n, targets);
   if (!notEl.hidden) { try { renderNotation(n, targets); } catch (e) { notEl.innerHTML = ""; } }
 }
@@ -347,8 +355,10 @@ function pickTargets(){
 }
 function status(t){ $("status").textContent = t; }
 function showTargets(){
-  $("targetBig").textContent = targets.length === 1 ? "Land on “" + label(targets[0]) + "”" : targets.length + " notes: " + targets.map(label).join(" · ");
-  $("targetSub").textContent = "Start " + (targets.length === 1 ? "your note on " : "notes on ") + targets.map(slotName).join(", ") + ".";
+  const one = targets.length === 1;
+  $("targetBig").textContent = one ? "Fill the gap" : "Fill the " + targets.length + " gaps";
+  $("targetSub").textContent = S.labels ? "Start " + (one ? "your note on " : "notes on ") + targets.map(slotName).join(", ") + "."
+    : "Play a note in " + (one ? "the empty block." : "each empty block.");
   renderDisplay(nSlots, targets);
 }
 
@@ -356,7 +366,8 @@ async function take(same){
   if (busy) return; busy = true;
   ensureAudio(); closeReview();
   if (!await ensureMic()) { busy = false; return; }
-  if (!same || !targets.length || nSlots !== S.slots) { nSlots = S.slots; targets = pickTargets(); }
+  const fresh = !same || !targets.length || nSlots !== S.slots;
+  if (fresh) { nSlots = S.slots; targets = pickTargets(); }
   lastKey = targets.join(); showTargets();
   $("startBtn").hidden = true; $("againBtn").hidden = true; $("nextBtn").hidden = true;
   const n = nSlots, beat = 60 / S.tempo, sq = beat / 4, lead = Number(S.lead);
@@ -374,11 +385,12 @@ async function take(same){
     }
     return { g0, heard, slotTimes, end: g0 + n * sq + beat };
   };
-  const chips = countRow.children;
+  const chips = countRow.querySelectorAll(".chip");
   const animate = (p, until, visual) => new Promise(res => {
     const tick = () => {
       const now = ac.currentTime;
-      status(now >= p.g0 - 0.02 ? (visual ? (now >= p.g0 + n * sq ? "Now play it" : "Imagine") : "Play") : (visual ? "Count-in · visualise" : lead ? "Count-in…" : "Go"));
+      if (now < lookUntil) status("Get ready");
+      else status(now >= p.g0 - 0.02 ? (visual ? (now >= p.g0 + n * sq ? "Now play it" : "Imagine") : "Play") : (visual ? "Count-in · visualise" : lead ? "Count-in…" : "Go"));
       const k = Math.floor((now - p.g0) / sq);
       for (let i = 0; i < n; i++) chips[i].classList.toggle("on", i === k);
       if (now >= until) return res();
@@ -386,7 +398,9 @@ async function take(same){
     };
     tick();
   });
-  let t0 = ac.currentTime + 0.5;
+  // a new rhythm sits on screen for a moment before the count-in, so there's time to take it in
+  const lookUntil = ac.currentTime + (fresh ? 1.5 : 0);
+  let t0 = lookUntil + 0.5;
   if (S.visualise) {
     // the real pass follows on the pulse: one beat after the last slot (a bar line when the grid is a whole bar)
     const v = pass(t0); t0 = v.end;
@@ -564,7 +578,8 @@ function bind(id, key, conv, after){
 const redraw = () => { if (!busy) renderDisplay(rv || targets.length ? nSlots : S.slots, targets); };
 bind("sNotes", "notes", Number);
 bind("sSlots", "slots", Number, () => { if (!busy && !rv) { targets = []; nSlots = S.slots; redraw(); } });
-bind("sView", "view", String, redraw);
+bind("sNotation", "notation", null, redraw);
+bind("sLabels", "labels", null, () => { redraw(); if (targets.length && !busy) showTargets(); });
 bind("sTempo", "tempo", v => Math.min(160, Math.max(30, Number(v) || 60)));
 bind("sLead", "lead", Number);
 bind("sLeadSub", "leadSub", v => v === "1");

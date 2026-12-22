@@ -13,6 +13,7 @@ window.RoutineFS = (function(){
 const framed = (() => { try { return window.parent !== window && /routine\.html$/.test(window.parent.location.pathname); } catch (e) { return false; } })();
 let on = false; const subs = [];
 if (framed) {
+  document.documentElement.classList.add("in-routine"); // shared/suite-theme.css
   window.addEventListener("message", e => {
     if (e.origin !== location.origin || !e.data || typeof e.data.routineFs !== "boolean") return;
     on = e.data.routineFs; subs.forEach(f => { try { f(on); } catch (err) {} });

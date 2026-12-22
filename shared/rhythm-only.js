@@ -22,7 +22,9 @@
 const KEY = "rhythmOnly.v1";
 const GATES = { off: null, low: -48, med: -38, high: -28 };
 const DEF = { mode: "original", blend: 100, attackMs: 2, releaseMs: 20, gate: "low" };
-const BP_FREQ = 2000, BP_Q = 0.7;
+// Centred low and rolled off on top so the noise sounds like a soft "shh", not hiss:
+// 2 kHz sits where the ear is most sensitive and was harsh on long takes.
+const BP_FREQ = 800, BP_Q = 0.7, LP_FREQ = 2200, NOISE_TRIM = 0.7; // NOISE_TRIM: about -3 dB, noise reads louder than tone
 let S = (() => { try { return Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { return Object.assign({}, DEF); } })();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
@@ -114,8 +116,9 @@ function source(ac, input, dest, opts = {}){
   if (b > 0) {
     const ns = ac.createBufferSource(); ns.buffer = makeRhythmOnlyBuffer(ac, input, { sampleRate: sr });
     const bp = ac.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = BP_FREQ; bp.Q.value = BP_Q;
-    const gn = ac.createGain(); gn.gain.value = Math.sin(b * Math.PI / 2);
-    ns.connect(bp); bp.connect(gn); gn.connect(dest);
+    const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = LP_FREQ; lp.Q.value = 0.5;
+    const gn = ac.createGain(); gn.gain.value = Math.sin(b * Math.PI / 2) * NOISE_TRIM;
+    ns.connect(bp); bp.connect(lp); lp.connect(gn); gn.connect(dest);
     const st = s.start.bind(s), sp = s.stop.bind(s);
     s.start = (...args) => { st(...args); ns.start(...args); };
     s.stop = (...args) => { try { ns.stop(...args); } catch (e) {} sp(...args); };
